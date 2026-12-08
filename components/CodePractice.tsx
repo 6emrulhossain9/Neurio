@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { CodingExercise } from '@/lib/types';
-import { evaluatePythonExercise, EvaluationResult } from '@/lib/pythonEvaluator';
+import { EvaluationResult } from '@/lib/pythonEvaluator';
+import { evaluatePythonExerciseAsync } from '@/lib/pythonWorkerClient';
 import {
   HairlineCheckDraw,
   HairlineCelebrationBurst,
@@ -38,7 +39,9 @@ export function CodePractice({
 }: CodePracticeProps) {
   const [code, setCode] = useState(exercise.starterCode);
   const [result, setResult] = useState<EvaluationResult | null>(null);
+  const [running, setRunning] = useState(false);
   const [showHint, setShowHint] = useState(false);
+  const runSeqRef = useRef(0);
 
   useEffect(() => {
     onCodeChange(exercise.starterCode);
@@ -51,18 +54,29 @@ export function CodePractice({
     onCodeChange(next);
   };
 
-  const runCode = () => {
-    const evaluation = evaluatePythonExercise(code, exercise);
-    setResult(evaluation);
-    if (evaluation.passedAll) {
-      onPass();
+  const runCode = async () => {
+    if (running) return;
+    runSeqRef.current += 1;
+    const seq = runSeqRef.current;
+    setRunning(true);
+    try {
+      const evaluation = await evaluatePythonExerciseAsync(code, exercise);
+      if (runSeqRef.current !== seq) return;
+      setResult(evaluation);
+      if (evaluation.passedAll) {
+        onPass();
+      }
+    } finally {
+      if (runSeqRef.current === seq) {
+        setRunning(false);
+      }
     }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
       e.preventDefault();
-      runCode();
+      void runCode();
       return;
     }
 
@@ -143,11 +157,12 @@ export function CodePractice({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={runCode}
-              className="riso-btn riso-btn-ink inline-flex items-center gap-2 px-5 py-2.5 text-sm font-display font-bold rounded-[var(--radius-md)] bg-[var(--accent-primary)] text-[var(--ink-inverse)] hover:bg-[var(--accent-hover)] whitespace-nowrap min-h-[44px]"
+              disabled={running}
+              onClick={() => void runCode()}
+              className="riso-btn riso-btn-ink inline-flex items-center gap-2 px-5 py-2.5 text-sm font-display font-bold rounded-[var(--radius-md)] bg-[var(--accent-primary)] text-[var(--ink-inverse)] hover:bg-[var(--accent-hover)] disabled:opacity-60 disabled:cursor-wait whitespace-nowrap min-h-[44px]"
             >
               <Play className="w-4 h-4 fill-current" />
-              <span>Run Tests</span>
+              <span>{running ? 'Running…' : 'Run Tests'}</span>
               <kbd className="ml-0.5 px-1.5 py-0.5 text-[10px] font-mono rounded bg-white/20 text-white">
                 ⌘↵
               </kbd>

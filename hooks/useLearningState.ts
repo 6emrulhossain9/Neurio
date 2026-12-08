@@ -16,6 +16,7 @@ import {
 import { evaluateAssessment } from '@/lib/assessmentEngine';
 import { getLessonById } from '@/lib/curriculum';
 import { playSoundCue } from '@/lib/sound';
+import { sanitizePersistedState } from '@/lib/stateSanitizer';
 
 const STORAGE_KEY = 'neurio_learning_state_v2';
 
@@ -61,17 +62,8 @@ export function useLearningState() {
       try {
         const raw = window.localStorage.getItem(STORAGE_KEY);
         if (raw) {
-          const parsed = JSON.parse(raw) as Partial<LearningState>;
-          setState((prev) => ({
-            ...prev,
-            ...parsed,
-            skillScores: { ...prev.skillScores, ...(parsed.skillScores ?? {}) },
-            preferences: { ...prev.preferences, ...(parsed.preferences ?? {}) },
-            reviewCards:
-              Array.isArray(parsed.reviewCards) && parsed.reviewCards.length > 0
-                ? parsed.reviewCards
-                : prev.reviewCards,
-          }));
+          const parsed: unknown = JSON.parse(raw);
+          setState((prev) => sanitizePersistedState(parsed, prev));
         }
       } catch {
         // Ignore malformed storage and keep fresh defaults

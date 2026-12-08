@@ -450,7 +450,7 @@ fill_value = sum(valid) / len(valid)`,
 variance = sum((x - mean) ** 2 for x in xs) / len(xs)
 std_dev = variance ** 0.5`,
         takeaway:
-          'Standard deviation brings variance back into the original units of your measurement.',
+          'Standard deviation brings variance back into original units. Dividing by N gives population variance (used in ML scaling), while dividing by N - 1 gives unbiased sample variance (Bessel’s correction).',
       },
       {
         heading: 'Standardizing with Z-scores',
@@ -753,7 +753,7 @@ w = w - learning_rate * gradient`,
     simulationKind: 'neural-activation',
     simulationTitle: 'Interactive Neuron & Activation Visualizer',
     simulationCaption:
-      'Switch between ReLU, Sigmoid, and Tanh while adjusting weight and bias to inspect output value and local slope (gradient).',
+      'Switch between ReLU, Sigmoid, and Tanh while probing the pre-activation input (x) to inspect output value f(x) and local slope (gradient).',
     concepts: [
       {
         heading: 'Why nonlinearity is essential',
@@ -856,9 +856,11 @@ def sigmoid(x):
     # Return proportion of matching labels
     return 0.0`,
       solutionCode: `def classification_accuracy(y_true, y_pred):
+    if len(y_true) == 0:
+        return 0.0
     correct = sum(1 for a, p in zip(y_true, y_pred) if a == p)
     return correct / len(y_true)`,
-      hint: 'Count how many pairs `(a, p)` from `zip(y_true, y_pred)` satisfy `a == p`, then divide by `len(y_true)`.',
+      hint: 'Guard against an empty list (`if len(y_true) == 0: return 0.0`), count how many pairs `(a, p)` from `zip(y_true, y_pred)` satisfy `a == p`, then divide by `len(y_true)`.',
       tests: [
         { id: 't1', label: 'classification_accuracy([1, 0, 1, 1], [1, 0, 0, 1]) == 0.75', args: [[1, 0, 1, 1], [1, 0, 0, 1]], expected: 0.75, tolerance: 0.001 },
         { id: 't2', label: 'classification_accuracy([0, 0], [0, 0]) == 1.0', args: [[0, 0], [0, 0]], expected: 1.0, tolerance: 0.001 },

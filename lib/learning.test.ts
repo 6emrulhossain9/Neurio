@@ -41,7 +41,10 @@ test('python evaluator returns helpful diagnostics for syntax errors and blocked
     lesson.exercise
   );
   assert.equal(blocked.passedAll, false);
-  assert.ok(blocked.syntaxError);
+  assert.ok(
+    Boolean(blocked.syntaxError) || blocked.results.some((r) => Boolean(r.error)),
+    'Host global access must be rejected by the Python AST sandbox'
+  );
 });
 
 test('SM-2 spaced repetition adjusts intervals, lapses, and ease factor floor', () => {

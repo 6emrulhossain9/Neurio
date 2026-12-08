@@ -360,36 +360,51 @@ function GradientDescentLab() {
   const [lr, setLr] = useState(0.2);
   const [history, setHistory] = useState<number[]>([-2.4]);
   const [autoRunning, setAutoRunning] = useState(false);
+  const autoStepsRef = React.useRef(0);
+  const latestWRef = React.useRef(-2.4);
 
   const currentW = history[history.length - 1];
   const loss = (w: number) => (w - 1.5) ** 2 + 0.8;
   const grad = (w: number) => 2 * (w - 1.5);
 
+  useEffect(() => {
+    latestWRef.current = currentW;
+  }, [currentW]);
+
   const stepForward = () => {
     setHistory((prev) => {
       const w = prev[prev.length - 1];
       const next = Math.max(-3.8, Math.min(6.8, w - lr * grad(w)));
+      latestWRef.current = next;
       return [...prev.slice(-14), next];
     });
   };
 
   useEffect(() => {
-    if (!autoRunning) return;
+    if (!autoRunning) {
+      autoStepsRef.current = 0;
+      return;
+    }
     const timer = window.setInterval(() => {
-      setHistory((prev) => {
-        const w = prev[prev.length - 1];
-        if (Math.abs(w - 1.5) < 0.03) {
-          setAutoRunning(false);
-          return prev;
-        }
-        const next = Math.max(-3.8, Math.min(6.8, w - lr * (2 * (w - 1.5))));
-        return [...prev.slice(-14), next];
-      });
+      const w = latestWRef.current;
+      if (Math.abs(w - 1.5) < 0.03 || autoStepsRef.current >= 24) {
+        setAutoRunning(false);
+        return;
+      }
+      autoStepsRef.current += 1;
+      const next = Math.max(-3.8, Math.min(6.8, w - lr * (2 * (w - 1.5))));
+      latestWRef.current = next;
+      setHistory((prev) => [...prev.slice(-14), next]);
+      if (Math.abs(next - 1.5) < 0.03 || autoStepsRef.current >= 24) {
+        setAutoRunning(false);
+      }
     }, 340);
     return () => window.clearInterval(timer);
   }, [autoRunning, lr]);
 
   const reset = () => {
+    autoStepsRef.current = 0;
+    latestWRef.current = -2.4;
     setAutoRunning(false);
     setHistory([-2.4]);
   };
@@ -639,12 +654,22 @@ function NeuralActivationLab() {
   };
 
   const path = useMemo(() => {
+    const evalFn = (x: number) => {
+      if (fn === 'relu') return Math.max(0, x);
+      if (fn === 'sigmoid') return 1 / (1 + Math.exp(-x));
+      return Math.tanh(x);
+    };
+    const mapY = (y: number) => {
+      if (fn === 'relu') return 205 - (y / 5) * 165;
+      if (fn === 'sigmoid') return 205 - y * 165;
+      return 125 - y * 80;
+    };
     const pts: string[] = [];
     for (let x = -5; x <= 5; x += 0.2) {
-      pts.push(`${pts.length === 0 ? 'M' : 'L'} ${toX(x).toFixed(1)} ${toY(evaluate(x)).toFixed(1)}`);
+      const px = 220 + (x / 5) * 180;
+      pts.push(`${pts.length === 0 ? 'M' : 'L'} ${px.toFixed(1)} ${mapY(evalFn(x)).toFixed(1)}`);
     }
     return pts.join(' ');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fn]);
 
   const yVal = evaluate(inputX);
@@ -761,12 +786,16 @@ function DistributionLab() {
   };
 
   const curvePath = useMemo(() => {
+    const calcPdf = (x: number) =>
+      (1 / (std * Math.sqrt(2 * Math.PI))) * Math.exp(-0.5 * ((x - mean) / std) ** 2);
+    const peak = Math.max(0.01, calcPdf(mean));
     const pts: string[] = [];
     for (let x = 0; x <= 100; x += 2) {
-      pts.push(`${pts.length === 0 ? 'M' : 'L'} ${toX(x).toFixed(1)} ${toY(pdf(x)).toFixed(1)}`);
+      const px = 36 + (x / 100) * 370;
+      const py = 210 - (calcPdf(x) / peak) * 165;
+      pts.push(`${pts.length === 0 ? 'M' : 'L'} ${px.toFixed(1)} ${py.toFixed(1)}`);
     }
     return pts.join(' ');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mean, std]);
 
   return (

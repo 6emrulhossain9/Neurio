@@ -8,8 +8,8 @@ export const ASSESSMENT_QUESTIONS: AssessmentQuestion[] = [
     difficulty: 'Beginner',
     question: 'What does `nums[-2:]` return when `nums = [5, 10, 15, 20]`?',
     codeSnippet: 'nums = [5, 10, 15, 20]\nresult = nums[-2:]',
-    options: ['[15, 20]', '[5, 10]', '[10, 15]', '[20, 15]'],
-    correctIndex: 0,
+    options: ['[5, 10]', '[15, 20]', '[10, 15]', '[20, 15]'],
+    correctIndex: 1,
     explanation:
       'Negative index `-2` starts two items from the end, and omitting the stop index runs through the end of the list: `[15, 20]`.',
   },
@@ -19,12 +19,12 @@ export const ASSESSMENT_QUESTIONS: AssessmentQuestion[] = [
     difficulty: 'Beginner',
     question: 'Which expression safely builds a list of even numbers doubled without modifying `items`?',
     options: [
-      '[x * 2 for x in items if x % 2 == 0]',
       'items.sort() * 2',
       '[x for x in items if x * 2]',
+      '[x * 2 for x in items if x % 2 == 0]',
       'sum(items) / 2',
     ],
-    correctIndex: 0,
+    correctIndex: 2,
     explanation:
       'A list comprehension filters by `x % 2 == 0` and doubles each match in a fresh list.',
   },
@@ -49,12 +49,12 @@ export const ASSESSMENT_QUESTIONS: AssessmentQuestion[] = [
     difficulty: 'Intermediate',
     question: 'Your `income` column has 4% missing entries and several billionaire outliers. Which imputation value is most robust?',
     options: [
-      'Replace missing entries with the training-set median',
       'Replace missing entries with the full-dataset maximum',
       'Replace missing entries with 0',
       'Compute the mean across train and test sets together',
+      'Replace missing entries with the training-set median',
     ],
-    correctIndex: 0,
+    correctIndex: 3,
     explanation:
       'The training-set median resists skewed outliers and prevents test-set leakage.',
   },
@@ -64,8 +64,8 @@ export const ASSESSMENT_QUESTIONS: AssessmentQuestion[] = [
     difficulty: 'Intermediate',
     question: 'A dataset has mean 50 and standard deviation 10. What is the Z-score of `x = 65`?',
     codeSnippet: 'z = (65 - 50) / 10',
-    options: ['+1.5', '+15.0', '+0.65', '-1.5'],
-    correctIndex: 0,
+    options: ['+15.0', '+0.65', '+1.5', '-1.5'],
+    correctIndex: 2,
     explanation:
       '`(65 - 50) / 10 = +1.5`, meaning 65 lies 1.5 standard deviations above the mean.',
   },
@@ -74,8 +74,8 @@ export const ASSESSMENT_QUESTIONS: AssessmentQuestion[] = [
     trackId: 'statistics',
     difficulty: 'Intermediate',
     question: 'What is the dot product of `[2, 3, -1]` and `[4, 1, 5]`?',
-    options: ['6', '16', '11', '-6'],
-    correctIndex: 0,
+    options: ['16', '6', '11', '-6'],
+    correctIndex: 1,
     explanation:
       '`2*4 + 3*1 + (-1)*5 = 8 + 3 - 5 = 6`.',
   },
@@ -85,12 +85,12 @@ export const ASSESSMENT_QUESTIONS: AssessmentQuestion[] = [
     difficulty: 'Intermediate',
     question: 'During gradient descent, you observe loss jumping from 12.4 → 31.8 → 145.2 → NaN. What should you try first?',
     options: [
-      'Decrease the learning rate (for example, divide by 10)',
       'Increase the learning rate by 5x',
       'Remove the bias parameter `b`',
       'Duplicate every training row',
+      'Decrease the learning rate (for example, divide by 10)',
     ],
-    correctIndex: 0,
+    correctIndex: 3,
     explanation:
       'Diverging loss is the textbook symptom of an oversized learning rate overshooting the minimum.',
   },
@@ -110,12 +110,12 @@ export const ASSESSMENT_QUESTIONS: AssessmentQuestion[] = [
     difficulty: 'Advanced',
     question: 'What is the main advantage of ReLU over Sigmoid in deep hidden layers?',
     options: [
-      'ReLU keeps a constant gradient of 1 for positive inputs, preventing vanishing gradients',
       'ReLU always outputs probabilities between 0 and 1',
+      'ReLU keeps a constant gradient of 1 for positive inputs, preventing vanishing gradients',
       'ReLU eliminates the need for weights',
       'ReLU works only on single-layer perceptrons',
     ],
-    correctIndex: 0,
+    correctIndex: 1,
     explanation:
       'Sigmoid derivatives shrink near zero at large magnitudes; ReLU preserves clean gradient flow through deep stacks.',
   },
@@ -125,12 +125,12 @@ export const ASSESSMENT_QUESTIONS: AssessmentQuestion[] = [
     difficulty: 'Advanced',
     question: 'Training accuracy is 98% while validation accuracy stalls at 71%. Which intervention directly targets this gap?',
     options: [
-      'Add regularization, gather more diverse training examples, or reduce model capacity',
       'Train for 500 more epochs with zero regularization',
       'Evaluate directly on the training set instead',
+      'Add regularization, gather more diverse training examples, or reduce model capacity',
       'Remove all validation data',
     ],
-    correctIndex: 0,
+    correctIndex: 2,
     explanation:
       'Reducing variance via regularization, simpler architecture, or more data addresses overfitting.',
   },
@@ -150,12 +150,12 @@ export const ASSESSMENT_QUESTIONS: AssessmentQuestion[] = [
     difficulty: 'Advanced',
     question: 'Before deploying a house-price predictor, what is the single best sanity check for real model value?',
     options: [
-      'Verify held-out test RMSE beats a simple mean-price baseline by a meaningful margin',
       'Check that training loss reached 0.0000',
       'Confirm the code has fewer than 20 lines',
       'Ensure every feature weight is positive',
+      'Verify held-out test RMSE beats a simple mean-price baseline by a meaningful margin',
     ],
-    correctIndex: 0,
+    correctIndex: 3,
     explanation:
       'Outperforming a naive baseline on unseen test data confirms genuine predictive lift.',
   },
