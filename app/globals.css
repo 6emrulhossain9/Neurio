@@ -1,71 +1,76 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-display: var(--font-display), "Fredoka", system-ui, sans-serif;
-  --font-sans: var(--font-sans), "Nunito", system-ui, sans-serif;
-  --font-mono: var(--font-mono), "JetBrains Mono", ui-monospace, monospace;
+  --font-display: "Bricolage Grotesque", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
 :root {
-  /* Soft Botanical Material 3 Surfaces (Zero Gradients, Warm & Calm) */
-  --surface-canvas: #f7f6f1;
-  --surface-rail: #eef2ec;
-  --surface-card: #fffefa;
-  --surface-subtle: #eeede6;
-  --surface-code: #23273a;
+  /* Risograph Print Studio & Archival Paper Surfaces (Zero Gradients) */
+  --surface-canvas: #f6f3eb;
+  --surface-rail: #ece7da;
+  --surface-card: #fffdf8;
+  --surface-subtle: #e5dfd0;
+  --surface-code: #171b26;
 
-  --border-hairline: #e2e1d8;
-  --border-strong: #cccab9;
+  /* Crisp Lithography Ink Borders & Hairlines */
+  --border-ink: #161922;
+  --border-hairline: rgba(22, 25, 34, 0.16);
+  --border-strong: rgba(22, 25, 34, 0.36);
+  --hairline-inner: rgba(255, 253, 248, 0.9);
 
-  /* Readable Botanical Ink Hierarchy (WCAG AA >= 4.5:1) */
-  --ink-primary: #242834;
-  --ink-secondary: #535968;
-  --ink-muted: #686f7e;
-  --ink-inverse: #fafaf7;
+  /* High-Contrast Print Ink Hierarchy (WCAG AA >= 4.5:1) */
+  --ink-primary: #161922;
+  --ink-secondary: #43495b;
+  --ink-muted: #616779;
+  --ink-inverse: #faf8f2;
 
-  /* Muted Indigo — Primary Actions & Active Material Indicators */
-  --accent-primary: #4f5d95;
-  --accent-hover: #3f4c80;
-  --accent-subtle: #e7ebf7;
-  --accent-border: #c5cfe9;
-  --indigo-container: #e7ebf7;
-  --indigo-ink: #354170;
+  /* Ink 1: Cobalt Blueprint — Primary Actions, Active Focus, Data/Neural */
+  --accent-primary: #2246b5;
+  --accent-hover: #183694;
+  --accent-subtle: #e5ecfc;
+  --accent-border: #8fa6e6;
+  --indigo-container: #e5ecfc;
+  --indigo-ink: #173282;
 
-  /* Soft Sage — Growth, Python/Data Worlds, Passing Tests */
-  --sage-primary: #487a64;
-  --sage-container: #e3f0ea;
-  --sage-border: #bfd9cd;
-  --sage-ink: #2c5543;
+  /* Ink 2: Botanical Emerald — Verified Success, Python Meadow, Mastery */
+  --sage-primary: #1b7a58;
+  --sage-container: #dff2e9;
+  --sage-border: #7ec2a5;
+  --sage-ink: #104e37;
 
-  /* Warm Coral — Playful Energy, Streaks, ML/DL Sparks */
-  --coral-primary: #d16b54;
-  --coral-container: #fbeae5;
-  --coral-border: #efc6ba;
-  --coral-ink: #8f3d2b;
+  /* Ink 3: Vermilion Stamp — Streaks, ML Workshop, Residuals, Sparks */
+  --coral-primary: #d6482b;
+  --coral-container: #fce6e0;
+  --coral-border: #e69c8b;
+  --coral-ink: #8a2612;
 
-  /* Warm Sand / Ochre — Hints, Review Cues, Projects */
-  --sand-primary: #b67e30;
-  --sand-container: #faf0dc;
-  --sand-border: #e7d1a4;
-  --sand-ink: #7a5017;
+  /* Ink 4: Ochre Highlight — Quick Insights, Statistics, Memory Deck */
+  --sand-primary: #b87a14;
+  --sand-container: #faf0d4;
+  --sand-border: #dcc072;
+  --sand-ink: #724906;
 
-  /* Semantic Statuses (always paired with text + icon) */
-  --status-success: #396e57;
-  --status-success-bg: #e4f2eb;
-  --status-warning: #9a6620;
-  --status-warning-bg: #faf0dc;
-  --status-error: #b8483c;
-  --status-error-bg: #fbe9e7;
+  /* Semantic Statuses (always paired with explicit text + icon) */
+  --status-success: #1b7a58;
+  --status-success-bg: #dff2e9;
+  --status-warning: #99630c;
+  --status-warning-bg: #faf0d4;
+  --status-error: #c43723;
+  --status-error-bg: #fce6e0;
 
-  /* Material 3 Constrained Radius Scale */
-  --radius-sm: 8px;
-  --radius-md: 14px;
-  --radius-lg: 22px;
+  /* Strictly Constrained 3-Step Radius Scale */
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
 
-  /* Material 3 Soft Tactile Elevations */
-  --shadow-subtle: 0 2px 6px rgba(36, 40, 52, 0.05), 0 1px 2px rgba(36, 40, 52, 0.04);
-  --shadow-elevated: 0 8px 20px rgba(36, 40, 52, 0.07), 0 2px 6px rgba(36, 40, 52, 0.04);
-  --shadow-tactile: 0 3px 0 rgba(36, 40, 52, 0.14);
+  /* Risograph Offset Print Elevations (No muddy blur shadows) */
+  --shadow-subtle: 2px 2px 0 rgba(22, 25, 34, 0.14);
+  --shadow-elevated: 5px 5px 0 rgba(22, 25, 34, 0.16);
+  --shadow-ink: 3px 3px 0 #161922;
+  --shadow-ink-sm: 2px 2px 0 #161922;
+  --shadow-tactile: 3px 3px 0 #161922;
 }
 
 html {
@@ -92,42 +97,119 @@ h1, h2, h3, h4 {
   font-variant-numeric: tabular-nums;
 }
 
-/* Material 3 tactile card helper */
-.m3-card {
+/* Architectural Drafting Dot-Grid Surface (used on Interactive Labs & Hero Specimen Board) */
+.riso-dot-grid {
+  background-color: var(--surface-canvas);
+  background-image: radial-gradient(circle, rgba(22, 25, 34, 0.16) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+/* Primary Risograph Sheet Card */
+.m3-card,
+.riso-sheet {
   background-color: var(--surface-card);
-  border: 1px solid var(--border-hairline);
+  border: 1.5px solid var(--border-ink);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-subtle);
+  box-shadow: 4px 4px 0 rgba(22, 25, 34, 0.1);
 }
 
-.m3-card-interactive {
-  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 180ms ease;
+/* Soft Editorial Panel (Secondary / Nested surface without double heavy border) */
+.riso-tray {
+  background-color: var(--surface-canvas);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
 }
 
-.m3-card-interactive:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-elevated);
-}
-
-.m3-btn-tactile {
+/* Interactive Risograph Tile with crisp tactile print press */
+.m3-card-interactive,
+.riso-tile {
   transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 140ms cubic-bezier(0.16, 1, 0.3, 1),
     background-color 140ms ease,
-    box-shadow 140ms ease;
+    border-color 140ms ease;
 }
 
+.m3-card-interactive:hover,
+.riso-tile:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 rgba(22, 25, 34, 0.14);
+}
+
+.m3-card-interactive:active,
+.riso-tile:active {
+  transform: translate(1px, 1px);
+  box-shadow: 2px 2px 0 rgba(22, 25, 34, 0.14);
+}
+
+/* Tactile Pressable Studio Button */
+.m3-btn-tactile,
+.riso-btn {
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 120ms ease,
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.riso-btn-ink {
+  border: 1.5px solid var(--border-ink);
+  box-shadow: var(--shadow-ink);
+}
+
+.riso-btn-ink:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 #161922;
+}
+
+.riso-btn-ink:active:not(:disabled),
 .m3-btn-tactile:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 #161922;
 }
 
-/* Tactile Material-style Range Slider */
+/* Crisp Editorial Underline Highlight (Hand-inked marker accent) */
+.riso-highlight {
+  box-shadow: inset 0 -0.34em 0 var(--sand-border);
+}
+
+/* Mechanical Keycap */
+.hairline-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 0.24rem 0.44rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-card);
+  color: var(--ink-primary);
+  border: 1.5px solid var(--border-ink);
+  box-shadow: 1.5px 1.5px 0 var(--border-ink);
+}
+
+/* 3D Flashcard perspective utilities */
+.perspective-1000 {
+  perspective: 1200px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* Mechanical Studio Fader Range Slider */
 input[type="range"] {
   -webkit-appearance: none;
   appearance: none;
-  height: 8px;
+  height: 10px;
   border-radius: 9999px;
   background: var(--surface-subtle);
+  border: 1.5px solid var(--border-ink);
   outline: none;
   cursor: pointer;
 }
@@ -135,28 +217,32 @@ input[type="range"] {
 input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 22px;
-  height: 22px;
-  border-radius: 9999px;
-  background: var(--accent-primary);
-  border: 3px solid var(--surface-card);
-  box-shadow: 0 2px 6px rgba(36, 40, 52, 0.22);
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--coral-primary);
+  border: 2px solid var(--border-ink);
+  box-shadow: 2px 2px 0 var(--border-ink);
   cursor: pointer;
-  transition: transform 140ms ease, background-color 140ms ease;
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), background-color 120ms ease;
 }
 
 input[type="range"]::-webkit-slider-thumb:hover {
-  transform: scale(1.12);
-  background: var(--accent-hover);
+  transform: scale(1.1);
+  background: var(--accent-primary);
+}
+
+input[type="range"]::-webkit-slider-thumb:active {
+  transform: scale(0.95);
 }
 
 input[type="range"]::-moz-range-thumb {
-  width: 22px;
-  height: 22px;
-  border-radius: 9999px;
-  background: var(--accent-primary);
-  border: 3px solid var(--surface-card);
-  box-shadow: 0 2px 6px rgba(36, 40, 52, 0.22);
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--coral-primary);
+  border: 2px solid var(--border-ink);
+  box-shadow: 2px 2px 0 var(--border-ink);
   cursor: pointer;
 }
 
@@ -176,7 +262,7 @@ input[type="range"]::-moz-range-thumb {
   }
 }
 
-/* Markdown styles inside Tutor chat */
+/* Markdown styles inside Tutor Notebook */
 .tutor-markdown p {
   margin-bottom: 0.625rem;
 }
@@ -199,20 +285,23 @@ input[type="range"]::-moz-range-thumb {
   background-color: var(--indigo-container);
   color: var(--indigo-ink);
   padding: 0.125rem 0.4rem;
-  border-radius: 6px;
+  border-radius: 4px;
+  border: 1px solid var(--accent-border);
 }
 .tutor-markdown pre {
   background-color: var(--surface-code);
   color: var(--ink-inverse);
-  padding: 0.85rem 1rem;
+  padding: 0.9rem 1rem;
   border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-ink);
   overflow-x: auto;
   margin: 0.625rem 0;
   font-size: 0.825rem;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 .tutor-markdown pre code {
   background-color: transparent;
+  border: none;
   padding: 0;
   color: inherit;
 }

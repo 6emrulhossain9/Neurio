@@ -206,21 +206,21 @@ export function useLearningState() {
 
   const submitAssessment = useCallback(
     (answers: Record<string, number>) => {
-      let generatedReport = evaluateAssessment(
+      const generatedReport = evaluateAssessment(
         answers,
         state.skillScores,
         state.completedLessonIds
       );
+      playSoundCue('complete', state.soundMuted);
       setState((prev) => {
-        generatedReport = evaluateAssessment(
+        const syncedReport = evaluateAssessment(
           answers,
           prev.skillScores,
           prev.completedLessonIds
         );
-        playSoundCue('complete', prev.soundMuted);
         return {
           ...prev,
-          skillScores: generatedReport.domainScores,
+          skillScores: syncedReport.domainScores,
           lastAssessmentDate: getTodayIso(),
           minutesStudied: prev.minutesStudied + 5,
           streakDays: Math.max(prev.streakDays, 1),
@@ -228,7 +228,7 @@ export function useLearningState() {
       });
       return generatedReport;
     },
-    [state.skillScores, state.completedLessonIds]
+    [state.skillScores, state.completedLessonIds, state.soundMuted]
   );
 
   const updatePreferences = useCallback((partial: Partial<StudyPreferences>) => {

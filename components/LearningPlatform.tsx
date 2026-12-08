@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useLearningState } from '@/hooks/useLearningState';
 import { LearningState } from '@/lib/types';
 import { getLessonById, getTrackById, LESSONS, TRACKS } from '@/lib/curriculum';
@@ -14,6 +14,7 @@ import { AssessmentView } from './AssessmentView';
 import { ReviewView } from './ReviewView';
 import { ScheduleView } from './ScheduleView';
 import { TutorDrawer } from './TutorDrawer';
+import { CommandPalette } from './CommandPalette';
 import { AnimatePresence, motion } from 'motion/react';
 
 function getNextRecommendation(state: LearningState): { lessonId: string; reason: string } {
@@ -67,8 +68,21 @@ export function LearningPlatform() {
   const [activeTab, setActiveTab] = useState<MainTab>('dashboard');
   const [activeLessonId, setActiveLessonId] = useState<string | null>(null);
   const [tutorOpen, setTutorOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [editorCode, setEditorCode] = useState<string>('');
+
+  // Global Cmd+K / Ctrl+K shortcut for Hairline Quick Jump
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const todayIso = getTodayIso();
   const dueCards = useMemo(
@@ -114,6 +128,9 @@ export function LearningPlatform() {
     setActiveLessonId(null);
     setActiveTab(tab);
     setMobileMenuOpen(false);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
   };
 
   return (
@@ -130,13 +147,14 @@ export function LearningPlatform() {
         onSelectTab={handleNavClick}
         onToggleSound={toggleSoundMuted}
         onOpenTutor={() => setTutorOpen(true)}
+        onOpenPalette={() => setPaletteOpen(true)}
         onToggleMobile={setMobileMenuOpen}
       />
 
       {/* Main Content Canvas */}
       <main className="flex-1 min-w-0 px-4 sm:px-8 lg:px-10 py-6 sm:py-8">
         <div className="max-w-[1100px] mx-auto">
-          <AnimatePresence mode="wait">
+          <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={activeLesson ? `lesson-${activeLesson.id}` : activeTab}
               initial={{ opacity: 0, y: 10 }}
@@ -200,6 +218,16 @@ export function LearningPlatform() {
           </AnimatePresence>
         </div>
       </main>
+
+      {/* Hairline Quick Jump Command Palette (Cmd+K) */}
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        completedLessonIds={state.completedLessonIds}
+        onSelectTab={handleNavClick}
+        onOpenLesson={handleOpenLesson}
+        onOpenTutor={() => setTutorOpen(true)}
+      />
 
       {/* Context-Aware Multi-Turn Neurio Gemini Tutor Drawer */}
       <TutorDrawer

@@ -31,7 +31,7 @@ export const GOAL_METADATA: Record<
     priorityTracks: ['machine-learning', 'statistics', 'projects', 'deep-learning'],
   },
   'deep-learning': {
-    label: 'Neural Maker',
+    label: 'Deep Learning Maker',
     summary: 'Explore neurons, nonlinear curves, and hands-on real-world AI projects.',
     priorityTracks: ['deep-learning', 'machine-learning', 'projects', 'statistics'],
   },

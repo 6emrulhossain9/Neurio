@@ -2,24 +2,27 @@
 
 import React, { useState, useMemo } from 'react';
 import Image from 'next/image';
-import mascotWelcome from '@/src/assets/images/neurio_mascot_welcome_1796538886433.jpg';
+import pipAtelier from '@/src/assets/images/risograph_pip_atelier_1796717078987.jpg';
+import worldModelsPrint from '@/src/assets/images/risograph_world_models_1796717080888.jpg';
 import { LearnerGoal, LearningState, ScheduledTask, TrackId } from '@/lib/types';
-import { LESSONS, TRACKS, getLessonById, getTrackById } from '@/lib/curriculum';
+import { LESSONS, TRACKS, getLessonById } from '@/lib/curriculum';
 import { computeMilestones, GOAL_METADATA } from '@/lib/scheduleEngine';
 import { getDueCards, getTodayIso } from '@/lib/spacedRepetition';
 import { TRACK_THEMES } from '@/lib/trackTheme';
 import {
+  HairlineSpringNumber,
+  HairlineCheckDraw,
+  HairlineCelebrationBurst,
+  HairlineProgressRing,
+} from './HairlinePrimitives';
+import {
   ArrowRight,
-  CheckCircle2,
   Circle,
-  Compass,
   Sparkles,
-  Code2,
-  Sliders,
   Play,
-  Flame,
-  Clock,
-  Layers,
+  RotateCcw,
+  Sliders,
+  Compass,
   Award,
 } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -36,13 +39,39 @@ interface DashboardViewProps {
   onToggleTask: (taskId: string, durationMinutes: number) => void;
 }
 
-const MINI_TOY_POINTS = [
-  { x: 1, y: 2.3 },
-  { x: 2, y: 3.9 },
-  { x: 3, y: 5.2 },
-  { x: 4, y: 6.8 },
-  { x: 5, y: 8.3 },
+interface ToyPoint {
+  id: string;
+  x: number;
+  y: number;
+  custom?: boolean;
+}
+
+const DEFAULT_MINI_TOY_POINTS: ToyPoint[] = [
+  { id: 'p1', x: 1, y: 2.3 },
+  { id: 'p2', x: 2, y: 3.9 },
+  { id: 'p3', x: 3, y: 5.2 },
+  { id: 'p4', x: 4, y: 6.8 },
+  { id: 'p5', x: 5, y: 8.3 },
 ];
+
+const GOAL_INK_ACCENTS: Record<LearnerGoal, { tint: string; ink: string; num: string }> = {
+  foundations: { tint: 'var(--sage-container)', ink: 'var(--sage-ink)', num: '01' },
+  'data-science': { tint: 'var(--indigo-container)', ink: 'var(--indigo-ink)', num: '02' },
+  'ml-engineer': { tint: 'var(--coral-container)', ink: 'var(--coral-ink)', num: '03' },
+  'deep-learning': { tint: 'var(--sand-container)', ink: 'var(--sand-ink)', num: '04' },
+};
+
+function computeBestSlope(points: ToyPoint[], fixedIntercept = 0.8): number {
+  let num = 0;
+  let den = 0;
+  for (const p of points) {
+    num += p.x * (p.y - fixedIntercept);
+    den += p.x * p.x;
+  }
+  if (den === 0) return 1.5;
+  const raw = num / den;
+  return Math.max(0.3, Math.min(2.2, Math.round(raw * 20) / 20));
+}
 
 export function DashboardView({
   state,
@@ -59,34 +88,59 @@ export function DashboardView({
   const dueCards = getDueCards(state.reviewCards, todayIso, state.skillScores);
   const completionPct = Math.round((state.completedLessonIds.length / LESSONS.length) * 100);
   const recommendedLesson = getLessonById(recommendedLessonId) ?? LESSONS[0];
-  const recommendedTrack = getTrackById(recommendedLesson.trackId);
   const milestones = computeMilestones(state, todayIso);
   const goalMeta = GOAL_METADATA[state.preferences.goal];
 
   const isBrandNew =
     state.completedLessonIds.length === 0 && state.lastAssessmentDate === null;
 
-  // Mini interactive ML taste-test slider right on Home!
-  const [toySlope, setToySlope] = useState(0.75);
+  // Interactive Specimen 01 drafting bench right inside the Hero Stage
+  const [toyPoints, setToyPoints] = useState<ToyPoint[]>(DEFAULT_MINI_TOY_POINTS);
+  const [toySlope, setToySlope] = useState<number>(() =>
+    state.starterPlaygroundTried ? 1.5 : 0.75
+  );
+  const [justSolvedToy, setJustSolvedToy] = useState(false);
+
   const toyMse = useMemo(() => {
-    const sum = MINI_TOY_POINTS.reduce((acc, p) => {
+    const sum = toyPoints.reduce((acc, p) => {
       const pred = toySlope * p.x + 0.8;
       return acc + (p.y - pred) ** 2;
     }, 0);
-    return sum / MINI_TOY_POINTS.length;
-  }, [toySlope]);
+    return sum / Math.max(1, toyPoints.length);
+  }, [toyPoints, toySlope]);
 
-  const toySolved = toyMse < 0.12;
+  const bestSlopeForPoints = useMemo(() => computeBestSlope(toyPoints, 0.8), [toyPoints]);
+  const toySolved = toyMse < 0.18 || Math.abs(toySlope - bestSlopeForPoints) <= 0.05;
+  const hasCustomPoints = toyPoints.length > DEFAULT_MINI_TOY_POINTS.length;
 
   const handleToyChange = (val: number) => {
     setToySlope(val);
-    const nextSum = MINI_TOY_POINTS.reduce((acc, p) => {
+    const nextSum = toyPoints.reduce((acc, p) => {
       const pred = val * p.x + 0.8;
       return acc + (p.y - pred) ** 2;
     }, 0);
-    if (nextSum / MINI_TOY_POINTS.length < 0.12) {
+    const nextMse = nextSum / Math.max(1, toyPoints.length);
+    if (nextMse < 0.18 || Math.abs(val - bestSlopeForPoints) <= 0.05) {
+      if (!state.starterPlaygroundTried) {
+        setJustSolvedToy(true);
+      }
       onMarkPlaygroundTried();
     }
+  };
+
+  const handlePlotClick = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (toyPoints.length >= 10) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const svgX = ((e.clientX - rect.left) / rect.width) * 320;
+    const svgY = ((e.clientY - rect.top) / rect.height) * 168;
+    const dataX = Math.max(0.4, Math.min(5.4, ((svgX - 30) / 266) * 5.6));
+    const dataY = Math.max(0.6, Math.min(9.6, ((148 - svgY) / 124) * 10));
+    const roundedX = Math.round(dataX * 10) / 10;
+    const roundedY = Math.round(dataY * 10) / 10;
+    setToyPoints((prev) => [
+      ...prev,
+      { id: `custom-${prev.length + 1}`, x: roundedX, y: roundedY, custom: true },
+    ]);
   };
 
   const starterSteps = [
@@ -94,29 +148,29 @@ export function DashboardView({
       id: 'quest-goal',
       title: 'Pick your learning path',
       detail: state.hasSelectedGoal
-        ? `Selected: ${goalMeta.label}`
-        : 'Tap any goal tile above to personalize Neurio',
+        ? `Active path: ${goalMeta.label}`
+        : 'Stamp any of the four paths above to tune Neurio',
       done: state.hasSelectedGoal,
-      actionLabel: state.hasSelectedGoal ? 'Picked' : 'Choose above',
+      actionLabel: state.hasSelectedGoal ? 'Picked' : 'Stamp path',
       onClick: () => onSelectGoal(state.preferences.goal),
     },
     {
       id: 'quest-toy',
-      title: 'Tune your first ML model line',
+      title: 'Fit your first ML model line',
       detail: state.starterPlaygroundTried
-        ? 'You minimized loss under 0.12!'
-        : 'Slide the Coral knob on the right until error drops low',
+        ? 'Residual error minimized on Specimen 01!'
+        : 'Move the studio fader above until error drops low',
       done: state.starterPlaygroundTried,
-      actionLabel: state.starterPlaygroundTried ? 'Solved' : 'Try slider →',
-      onClick: () => handleToyChange(1.5),
+      actionLabel: state.starterPlaygroundTried ? 'Verified' : 'Auto-fit →',
+      onClick: () => handleToyChange(bestSlopeForPoints),
     },
     {
       id: 'quest-code',
-      title: 'Run your first Python lesson',
+      title: 'Pass your first Python workbench',
       detail:
         state.completedLessonIds.length > 0
           ? `${state.completedLessonIds.length} lesson completed!`
-          : 'Open Lesson 1 and pass the interactive Python challenge',
+          : 'Open Lesson 01 and run your first verified Python function',
       done: state.completedLessonIds.length > 0,
       actionLabel: 'Open Lesson',
       onClick: () => onOpenLesson(recommendedLesson.id),
@@ -134,69 +188,86 @@ export function DashboardView({
     else if (firstAny) onOpenLesson(firstAny.id);
   };
 
-  const toToyX = (x: number) => 28 + (x / 5.6) * 230;
-  const toToyY = (y: number) => 130 - (y / 10) * 108;
+  const toToyX = (x: number) => 30 + (x / 5.6) * 266;
+  const toToyY = (y: number) => 148 - (y / 10) * 124;
 
   return (
-    <div className="space-y-8">
-      {/* Hero Welcome Hub with Mascot & 1-Tap Goal Picker */}
-      <section className="m3-card p-6 sm:p-8 overflow-hidden">
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 items-center">
-          <div className="xl:col-span-8 space-y-5">
-            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[var(--sage-ink)]">
-              <span>{isBrandNew ? 'Welcome to Neurio' : 'Welcome back to Neurio'}</span>
+    <div className="space-y-10">
+      {/* 1. HERO ATELIER STAGE — Asymmetric Editorial Spread + Live Specimen 01 Drafting Bench */}
+      <section aria-label="Neurio Welcome Atelier" className="grid grid-cols-1 xl:grid-cols-12 gap-7 items-stretch">
+        {/* Left: Expressive Editorial Manifesto & Tactile Path Stamps */}
+        <div className="xl:col-span-7 flex flex-col justify-between gap-7 py-1">
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[var(--ink-secondary)]">
+              <span className="font-mono font-bold text-[var(--accent-primary)]">No. 01</span>
+              <span aria-hidden="true">/</span>
+              <span>{isBrandNew ? 'Fresh Studio Notebook' : 'Studio Notebook'}</span>
               <span aria-hidden="true">·</span>
               <span>{goalMeta.label}</span>
-              <span aria-hidden="true">·</span>
-              <span>Zero-pressure interactive ML</span>
             </div>
 
-            <h1 className="text-3xl sm:text-4xl font-display font-bold tracking-tight text-[var(--ink-primary)] leading-tight">
-              {isBrandNew
-                ? 'Learn Python & Machine Learning by playing with real models.'
-                : `Ready for your next discovery, ${goalMeta.label}?`}
+            <h1 className="text-4xl sm:text-[2.85rem] font-display font-extrabold tracking-tight text-[var(--ink-primary)] leading-[1.06]">
+              {isBrandNew ? (
+                <>
+                  Learn Python &amp; Machine Learning by{' '}
+                  <span className="riso-highlight">playing with real models.</span>
+                </>
+              ) : (
+                <>
+                  Welcome back,{' '}
+                  <span className="riso-highlight">{goalMeta.label}.</span>
+                </>
+              )}
             </h1>
 
-            <p className="text-base text-[var(--ink-secondary)] max-w-[60ch]">
+            <p className="text-base text-[var(--ink-secondary)] max-w-[54ch] leading-relaxed">
               {isBrandNew
-                ? 'No intimidating textbooks or dry lectures. Pick what excites you most, tinker with live visual playgrounds, and write real Python step by step.'
+                ? 'Skip dense textbooks. Stamp your starting path, drag live curves on drafting paper, and verify real Python functions at your own calm pace.'
                 : recommendedReason}
             </p>
 
-            {/* 1-Tap Interactive Goal Picker */}
+            {/* 4 Tactile Risograph Path Stamps */}
             <div className="space-y-2.5 pt-1">
-              <p className="text-xs font-semibold text-[var(--ink-muted)]">
-                Choose your starting vibe (you can switch anytime):
+              <p className="text-xs font-bold text-[var(--ink-muted)]">
+                Choose your starting studio path (switch anytime):
               </p>
               <div
-                className="grid grid-cols-2 sm:grid-cols-4 gap-2.5"
+                className="grid grid-cols-2 gap-2.5"
                 role="group"
                 aria-label="Choose your learning goal"
               >
                 {(Object.keys(GOAL_METADATA) as LearnerGoal[]).map((goalKey) => {
                   const meta = GOAL_METADATA[goalKey];
+                  const accent = GOAL_INK_ACCENTS[goalKey];
                   const active = state.preferences.goal === goalKey && state.hasSelectedGoal;
-                  const isCurrentDefault = state.preferences.goal === goalKey;
                   return (
                     <motion.button
                       key={goalKey}
                       type="button"
-                      whileHover={{ y: -2 }}
-                      whileTap={{ scale: 0.97 }}
+                      whileTap={{ scale: 0.98 }}
                       onClick={() => onSelectGoal(goalKey)}
                       aria-pressed={active}
-                      className={`flex flex-col justify-start items-start text-left px-3.5 py-3 rounded-2xl border transition-colors ${
+                      style={{
+                        backgroundColor: active ? accent.tint : 'var(--surface-card)',
+                      }}
+                      className={`riso-btn text-left p-3.5 rounded-[var(--radius-md)] border-[1.5px] transition-all min-h-[78px] flex flex-col justify-between ${
                         active
-                          ? 'bg-[var(--indigo-container)] border-[var(--accent-primary)] text-[var(--indigo-ink)] shadow-[var(--shadow-subtle)]'
-                          : isCurrentDefault
-                          ? 'bg-[var(--surface-canvas)] border-[var(--border-strong)] text-[var(--ink-primary)]'
-                          : 'bg-[var(--surface-canvas)] border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:border-[var(--accent-border)] hover:text-[var(--ink-primary)]'
+                          ? 'border-[var(--border-ink)] shadow-[3px_3px_0_#161922]'
+                          : 'border-[var(--border-hairline)] hover:border-[var(--border-ink)] hover:shadow-[2px_2px_0_rgba(22,25,34,0.12)]'
                       }`}
                     >
-                      <span className="block font-display text-sm font-semibold leading-snug">
-                        {meta.label}
-                      </span>
-                      <span className="block text-[11px] opacity-80 mt-0.5 line-clamp-2">
+                      <div className="flex items-center justify-between gap-2 w-full">
+                        <span className="font-display text-sm font-bold text-[var(--ink-primary)] leading-snug">
+                          {meta.label}
+                        </span>
+                        <span
+                          className="font-mono text-[11px] font-bold tabular-nums shrink-0"
+                          style={{ color: accent.ink }}
+                        >
+                          {accent.num}
+                        </span>
+                      </div>
+                      <span className="block text-xs text-[var(--ink-secondary)] mt-1 line-clamp-2 leading-snug">
                         {meta.summary}
                       </span>
                     </motion.button>
@@ -204,105 +275,317 @@ export function DashboardView({
                 })}
               </div>
             </div>
+          </div>
 
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <motion.button
-                type="button"
-                whileHover={{ y: -1 }}
-                whileTap={{ scale: 0.97 }}
-                onClick={() => onOpenLesson(recommendedLesson.id)}
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-[var(--accent-primary)] text-[var(--ink-inverse)] font-display text-sm font-semibold shadow-[var(--shadow-subtle)] hover:bg-[var(--accent-hover)] transition-colors whitespace-nowrap"
-              >
-                <Play className="w-4 h-4 fill-current" />
-                <span>
-                  {isBrandNew ? `Start: ${recommendedLesson.title}` : `Continue: ${recommendedLesson.title}`}
-                </span>
-                <ArrowRight className="w-4 h-4" />
-              </motion.button>
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <button
+              type="button"
+              onClick={() => onOpenLesson(recommendedLesson.id)}
+              className="riso-btn riso-btn-ink inline-flex items-center gap-2.5 px-5 sm:px-6 py-3.5 rounded-[var(--radius-md)] bg-[var(--accent-primary)] text-[var(--ink-inverse)] font-display text-sm font-bold hover:bg-[var(--accent-hover)] max-w-full min-h-[48px]"
+            >
+              <Play className="w-4 h-4 fill-current shrink-0" />
+              <span className="truncate">
+                {isBrandNew ? `Start: ${recommendedLesson.title}` : `Continue: ${recommendedLesson.title}`}
+              </span>
+              <ArrowRight className="w-4 h-4 shrink-0" />
+            </button>
 
-              <motion.button
-                type="button"
-                whileHover={{ y: -1 }}
-                whileTap={{ scale: 0.97 }}
-                onClick={() => onNavigateTab('assessments')}
-                className="inline-flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-[var(--sage-container)] border border-[var(--sage-border)] text-[var(--sage-ink)] font-display text-sm font-semibold hover:bg-[#d7eadf] transition-colors whitespace-nowrap"
+            <button
+              type="button"
+              onClick={() => onNavigateTab('assessments')}
+              className="riso-btn inline-flex items-center gap-2 px-5 py-3.5 rounded-[var(--radius-md)] bg-[var(--surface-card)] border-[1.5px] border-[var(--border-ink)] text-[var(--ink-primary)] font-display text-sm font-bold hover:bg-[var(--sand-container)] whitespace-nowrap min-h-[48px]"
+            >
+              <Sparkles className="w-4 h-4 text-[var(--coral-primary)] shrink-0" />
+              <span>3-Min Skill Check</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Right: THE STAR FOCAL ELEMENT — Specimen 01 Interactive Drafting Bench + Risograph Pip */}
+        <div className="xl:col-span-5 riso-sheet overflow-hidden flex flex-col justify-between">
+          {/* Specimen Plate Header */}
+          <div className="px-5 py-3.5 border-b-[1.5px] border-[var(--border-ink)] bg-[var(--surface-rail)] flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink-primary)]">
+              <Sliders className="w-3.5 h-3.5 text-[var(--accent-primary)] shrink-0" />
+              <span>Specimen 01</span>
+              <span aria-hidden="true" className="text-[var(--ink-muted)]">/</span>
+              <span className="text-[var(--ink-secondary)]">Live Linear Fit</span>
+            </div>
+            <div className="flex items-center gap-1.5 text-xs font-mono font-bold tabular-nums">
+              <span className="text-[var(--ink-muted)]">MSE</span>
+              <HairlineCelebrationBurst active={justSolvedToy} />
+              <span
+                data-testid="home-toy-mse"
+                className={toySolved ? 'text-[var(--sage-primary)]' : 'text-[var(--coral-primary)]'}
               >
-                <Sparkles className="w-4 h-4" />
-                <span>3-Min Skill Check</span>
-              </motion.button>
+                <HairlineSpringNumber value={toyMse} decimals={2} />
+              </span>
             </div>
           </div>
 
-          {/* Mascot Showcase Card */}
-          <div className="xl:col-span-4 flex flex-col items-center justify-center">
+          {/* Interactive Dot-Grid Drafting Canvas */}
+          <div className="p-4 riso-dot-grid flex-1 flex flex-col justify-center gap-3.5">
+            <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[var(--ink-secondary)]">
+              <span>Click paper to stamp dots ({toyPoints.length}/10)</span>
+              <div className="flex items-center gap-2.5">
+                {!toySolved && (
+                  <button
+                    type="button"
+                    onClick={() => handleToyChange(bestSlopeForPoints)}
+                    className="font-mono font-bold text-[var(--accent-primary)] hover:underline"
+                  >
+                    Snap best fit
+                  </button>
+                )}
+                {hasCustomPoints && (
+                  <button
+                    type="button"
+                    onClick={() => setToyPoints(DEFAULT_MINI_TOY_POINTS)}
+                    className="inline-flex items-center gap-1 font-bold text-[var(--coral-ink)] hover:underline"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>Reset</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="rounded-[var(--radius-md)] bg-[var(--surface-card)]/95 border border-[var(--border-hairline)] p-2">
+              <svg
+                viewBox="0 0 320 168"
+                onClick={handlePlotClick}
+                data-testid="home-toy-plot"
+                className="w-full h-48 block cursor-crosshair select-none"
+                role="img"
+                aria-label={`Interactive linear regression drafting plot with slope ${toySlope.toFixed(2)} and MSE ${toyMse.toFixed(2)}. Click to stamp data points.`}
+              >
+                <line x1="30" y1="148" x2="300" y2="148" stroke="var(--border-ink)" strokeWidth="1.4" />
+                <line x1="30" y1="18" x2="30" y2="148" stroke="var(--border-ink)" strokeWidth="1.4" />
+
+                {toyPoints.map((p) => {
+                  const pred = toySlope * p.x + 0.8;
+                  return (
+                    <line
+                      key={`mini-res-${p.id}`}
+                      x1={toToyX(p.x)}
+                      y1={toToyY(p.y)}
+                      x2={toToyX(p.x)}
+                      y2={toToyY(pred)}
+                      stroke="var(--coral-primary)"
+                      strokeWidth="2"
+                      strokeDasharray="4 3"
+                    />
+                  );
+                })}
+
+                <line
+                  x1={toToyX(0)}
+                  y1={toToyY(0.8)}
+                  x2={toToyX(5.5)}
+                  y2={toToyY(toySlope * 5.5 + 0.8)}
+                  stroke={toySolved ? 'var(--sage-primary)' : 'var(--accent-primary)'}
+                  strokeWidth="3.2"
+                  strokeLinecap="round"
+                />
+
+                {toyPoints.map((p) => (
+                  <circle
+                    key={`mini-pt-${p.id}`}
+                    cx={toToyX(p.x)}
+                    cy={toToyY(p.y)}
+                    r={p.custom ? 6.5 : 5.5}
+                    fill={p.custom ? 'var(--coral-primary)' : 'var(--ink-primary)'}
+                    stroke="var(--surface-card)"
+                    strokeWidth="2"
+                  />
+                ))}
+              </svg>
+            </div>
+
+            {/* Mechanical Studio Fader Control */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs">
+                <label htmlFor="home-toy-slope" className="font-bold text-[var(--ink-primary)]">
+                  Slope Weight (w)
+                </label>
+                <span className="font-mono font-bold tabular-nums text-[var(--accent-primary)]">
+                  {toySlope.toFixed(2)}
+                </span>
+              </div>
+              <input
+                id="home-toy-slope"
+                type="range"
+                min="0.3"
+                max="2.2"
+                step="0.05"
+                value={toySlope}
+                onChange={(e) => handleToyChange(Number(e.target.value))}
+                className="w-full"
+              />
+            </div>
+          </div>
+
+          {/* Pip Risograph Studio Companion Footer Strip */}
+          <div className="px-4 py-3.5 border-t-[1.5px] border-[var(--border-ink)] bg-[var(--surface-card)] flex items-center gap-3.5 relative">
             <motion.div
-              animate={{ y: [0, -6, 0] }}
-              transition={{ duration: 4.2, repeat: Infinity, ease: 'easeInOut' }}
-              className="relative w-52 h-52 sm:w-60 sm:h-60 rounded-[28px] overflow-hidden border-2 border-[var(--sage-border)] bg-[var(--surface-canvas)] shadow-[var(--shadow-elevated)]"
+              data-testid="mascot-showcase"
+              animate={
+                toySolved
+                  ? { y: [0, -10, 0, -5, 0], rotate: [0, -4, 4, 0] }
+                  : { y: [0, -3, 0], rotate: 0 }
+              }
+              transition={
+                toySolved
+                  ? { duration: 0.75, ease: [0.16, 1, 0.3, 1] }
+                  : { duration: 3.6, repeat: Infinity, ease: 'easeInOut' }
+              }
+              className="relative w-16 h-16 rounded-[var(--radius-md)] overflow-hidden border-[1.5px] border-[var(--border-ink)] bg-[var(--surface-canvas)] shrink-0 shadow-[2px_2px_0_#161922]"
             >
               <Image
-                src={mascotWelcome}
-                alt="Neurio friendly clay machine learning mascot waving hello"
+                src={pipAtelier}
+                alt="Pip the Neurio Risograph mascot pointing at a scatter curve"
                 fill
-                sizes="240px"
+                sizes="64px"
                 priority
                 referrerPolicy="no-referrer"
                 className="object-cover"
               />
             </motion.div>
-            <p className="mt-3 text-center text-xs font-semibold text-[var(--ink-secondary)] max-w-[26ch]">
-              {toySolved
-                ? '“Awesome fit! You’re already thinking like an ML engineer.”'
-                : '“Hi! I’m Pip. Pick a vibe or play with the mini model below!”'}
-            </p>
+
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-display font-bold text-[var(--ink-primary)]">
+                  Pip · Studio Buddy
+                </span>
+                {toySolved && (
+                  <motion.span
+                    initial={{ opacity: 0, scale: 0.8, rotate: -8 }}
+                    animate={{ opacity: 1, scale: 1, rotate: -3 }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 22 }}
+                    data-testid="mascot-celebration-badge"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[var(--radius-sm)] bg-[var(--sage-primary)] text-[var(--ink-inverse)] font-mono text-[10px] font-bold border border-[var(--border-ink)] shrink-0"
+                  >
+                    <span>FIT VERIFIED</span>
+                  </motion.span>
+                )}
+              </div>
+              <p className="text-xs text-[var(--ink-secondary)] mt-0.5 leading-snug">
+                {toySolved
+                  ? '“Awesome fit! You minimized squared error like an ML engineer.”'
+                  : `“Nudge the slope near ${bestSlopeForPoints.toFixed(2)} or click the grid to add an outlier!”`}
+              </p>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Starter Quest + Interactive 60-Second ML Taste Test */}
+      {/* 2. UNIFIED PRINT LEDGER — 4-Column Telemetry Strip (Single Crisp Frame, Zero Floating Stat Clutter) */}
+      <section
+        aria-label="Progress Summary"
+        className="riso-sheet grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-ink)] overflow-hidden"
+      >
+        <div className="p-5 flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold text-[var(--ink-muted)]">Course Progress</p>
+            <p
+              data-testid="metric-completion"
+              className="text-3xl font-display font-extrabold tabular-nums text-[var(--ink-primary)] mt-1"
+            >
+              <HairlineSpringNumber value={completionPct} suffix="%" />
+            </p>
+            <p className="text-xs text-[var(--ink-secondary)] tabular-nums mt-0.5">
+              {state.completedLessonIds.length} of {LESSONS.length} lessons
+            </p>
+          </div>
+          <HairlineProgressRing percent={completionPct} size={46} strokeWidth={4.5} />
+        </div>
+
+        <div className="p-5">
+          <p className="text-xs font-bold text-[var(--ink-muted)]">Active Streak</p>
+          <p className="text-3xl font-display font-extrabold tabular-nums text-[var(--ink-primary)] mt-1">
+            {state.streakDays} {state.streakDays === 1 ? 'day' : 'days'}
+          </p>
+          <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
+            {state.streakDays === 0
+              ? 'Finish any step to start'
+              : `Target: ${state.preferences.studyDaysPerWeek} days / week`}
+          </p>
+        </div>
+
+        <div className="p-5">
+          <p className="text-xs font-bold text-[var(--ink-muted)]">Time Practiced</p>
+          <p className="text-3xl font-display font-extrabold tabular-nums text-[var(--ink-primary)] mt-1">
+            {state.minutesStudied < 60
+              ? `${state.minutesStudied}m`
+              : `${Math.floor(state.minutesStudied / 60)}h ${state.minutesStudied % 60}m`}
+          </p>
+          <p className="text-xs text-[var(--ink-secondary)] tabular-nums mt-0.5">
+            {state.passedExerciseIds.length} Python scripts verified
+          </p>
+        </div>
+
+        <div className="p-5 flex flex-col justify-between gap-1 bg-[var(--sand-container)]/45">
+          <div>
+            <p className="text-xs font-bold text-[var(--sand-ink)]">Memory Deck</p>
+            <p
+              data-testid="metric-due-reviews"
+              className="text-3xl font-display font-extrabold tabular-nums text-[var(--ink-primary)] mt-1"
+            >
+              {dueCards.length} ready
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigateTab('review')}
+            className="text-left text-xs font-bold text-[var(--accent-primary)] hover:underline whitespace-nowrap"
+          >
+            Flip recall cards →
+          </button>
+        </div>
+      </section>
+
+      {/* 3. ASYMMETRIC STUDIO SPREAD — Starter Quest Checklist + Risograph Exhibition Print */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        {/* Left: Starter Quest Checklist */}
-        <div className="lg:col-span-6 m3-card p-6 flex flex-col justify-between gap-5">
+        {/* Left (6 cols): 3-Step Starter Quest */}
+        <div className="lg:col-span-6 riso-sheet p-6 flex flex-col justify-between gap-5">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <p className="text-xs font-semibold text-[var(--coral-ink)]">Starter Quest</p>
-              <h2 className="text-xl font-display font-bold text-[var(--ink-primary)] mt-0.5">
-                Your playful 3-step kickoff
+              <p className="text-xs font-bold text-[var(--coral-ink)]">Starter Quest</p>
+              <h2 className="text-xl font-display font-extrabold text-[var(--ink-primary)] mt-0.5">
+                Your 3-step studio kickoff
               </h2>
               <p className="text-sm text-[var(--ink-secondary)] mt-1">
-                No pressure—just three quick actions to bring your workspace to life.
+                Three tiny hands-on actions to personalize your notebook.
               </p>
             </div>
-            <div
+            <span
               data-testid="starter-quest-count"
-              className="px-3.5 py-2 rounded-2xl bg-[var(--coral-container)] border border-[var(--coral-border)] text-[var(--coral-ink)] font-display text-sm font-bold tabular-nums shrink-0"
+              className="font-mono text-sm font-bold tabular-nums text-[var(--ink-primary)] px-3 py-1.5 rounded-[var(--radius-sm)] bg-[var(--coral-container)] border-[1.5px] border-[var(--border-ink)] shrink-0"
             >
               {questDoneCount} / 3
-            </div>
+            </span>
           </div>
 
-          <ul className="space-y-3">
+          <ul className="divide-y divide-[var(--border-hairline)] border-t border-[var(--border-hairline)]">
             {starterSteps.map((step, idx) => (
               <li
                 key={step.id}
-                className={`p-4 rounded-2xl border flex items-center justify-between gap-3 transition-colors ${
-                  step.done
-                    ? 'bg-[var(--sage-container)] border-[var(--sage-border)]'
-                    : 'bg-[var(--surface-canvas)] border-[var(--border-hairline)]'
-                }`}
+                className="py-3.5 flex items-center justify-between gap-3"
               >
                 <div className="flex items-start gap-3 min-w-0">
                   {step.done ? (
-                    <CheckCircle2 className="w-5 h-5 text-[var(--sage-primary)] shrink-0 mt-0.5" />
+                    <span className="text-[var(--sage-primary)] shrink-0 mt-0.5">
+                      <HairlineCheckDraw className="w-5 h-5" />
+                    </span>
                   ) : (
-                    <span className="w-5 h-5 rounded-full border-2 border-[var(--border-strong)] inline-flex items-center justify-center text-[11px] font-bold text-[var(--ink-muted)] shrink-0 mt-0.5">
+                    <span className="font-mono text-xs font-bold text-[var(--ink-muted)] w-5 h-5 rounded-[var(--radius-sm)] border border-[var(--border-strong)] inline-flex items-center justify-center shrink-0 mt-0.5">
                       {idx + 1}
                     </span>
                   )}
                   <div className="min-w-0">
                     <p
                       className={`text-sm font-bold ${
-                        step.done ? 'text-[var(--sage-ink)]' : 'text-[var(--ink-primary)]'
+                        step.done ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'
                       }`}
                     >
                       {step.title}
@@ -315,7 +598,7 @@ export function DashboardView({
                   <button
                     type="button"
                     onClick={step.onClick}
-                    className="px-3 py-1.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-hairline)] text-xs font-semibold text-[var(--indigo-ink)] hover:border-[var(--accent-primary)] transition-colors whitespace-nowrap shrink-0"
+                    className="riso-btn px-3 py-1.5 rounded-[var(--radius-sm)] bg-[var(--surface-canvas)] border-[1.5px] border-[var(--border-ink)] text-xs font-bold text-[var(--ink-primary)] hover:bg-[var(--indigo-container)] whitespace-nowrap shrink-0"
                   >
                     {step.actionLabel}
                   </button>
@@ -325,304 +608,163 @@ export function DashboardView({
           </ul>
         </div>
 
-        {/* Right: Live Mini ML Toy right on Home */}
-        <div className="lg:col-span-6 m3-card p-6 flex flex-col justify-between gap-4">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-xs font-semibold text-[var(--indigo-ink)] flex items-center gap-1.5">
-                <Sliders className="w-3.5 h-3.5" />
-                <span>Mini ML Playground</span>
-              </p>
-              <h2 className="text-xl font-display font-bold text-[var(--ink-primary)] mt-0.5">
-                Fit the line to the dots!
-              </h2>
-              <p className="text-sm text-[var(--ink-secondary)] mt-0.5">
-                Drag the slope slider to shrink the dashed error gaps—this is how linear models learn.
-              </p>
-            </div>
-            <div className="text-right shrink-0">
-              <p className="text-[11px] font-semibold text-[var(--ink-muted)]">Loss (MSE)</p>
-              <p
-                data-testid="home-toy-mse"
-                className={`text-xl font-mono font-bold tabular-nums ${
-                  toySolved ? 'text-[var(--sage-primary)]' : 'text-[var(--coral-primary)]'
-                }`}
-              >
-                {toyMse.toFixed(2)}
-              </p>
-            </div>
-          </div>
-
-          <div className="rounded-2xl bg-[var(--surface-canvas)] border border-[var(--border-hairline)] p-3">
-            <svg
-              viewBox="0 0 280 148"
-              className="w-full h-36 block"
-              role="img"
-              aria-label={`Mini linear regression playground with slope ${toySlope.toFixed(2)} and MSE ${toyMse.toFixed(2)}`}
-            >
-              <line x1="28" y1="130" x2="262" y2="130" stroke="var(--border-strong)" strokeWidth="1.2" />
-              <line x1="28" y1="16" x2="28" y2="130" stroke="var(--border-strong)" strokeWidth="1.2" />
-
-              {MINI_TOY_POINTS.map((p) => {
-                const pred = toySlope * p.x + 0.8;
-                return (
-                  <line
-                    key={`mini-res-${p.x}`}
-                    x1={toToyX(p.x)}
-                    y1={toToyY(p.y)}
-                    x2={toToyX(p.x)}
-                    y2={toToyY(pred)}
-                    stroke="var(--coral-primary)"
-                    strokeWidth="2"
-                    strokeDasharray="3 3"
-                  />
-                );
-              })}
-
-              <line
-                x1={toToyX(0)}
-                y1={toToyY(0.8)}
-                x2={toToyX(5.5)}
-                y2={toToyY(toySlope * 5.5 + 0.8)}
-                stroke={toySolved ? 'var(--sage-primary)' : 'var(--accent-primary)'}
-                strokeWidth="3"
-                strokeLinecap="round"
-              />
-
-              {MINI_TOY_POINTS.map((p) => (
-                <circle
-                  key={`mini-pt-${p.x}`}
-                  cx={toToyX(p.x)}
-                  cy={toToyY(p.y)}
-                  r="5.5"
-                  fill="var(--ink-primary)"
-                  stroke="var(--surface-card)"
-                  strokeWidth="2"
-                />
-              ))}
-            </svg>
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <label htmlFor="home-toy-slope" className="font-semibold text-[var(--ink-primary)]">
-                Model Slope (weight)
-              </label>
-              <span className="font-mono font-semibold tabular-nums text-[var(--indigo-ink)]">
-                {toySlope.toFixed(2)}
-              </span>
-            </div>
-            <input
-              id="home-toy-slope"
-              type="range"
-              min="0.3"
-              max="2.2"
-              step="0.05"
-              value={toySlope}
-              onChange={(e) => handleToyChange(Number(e.target.value))}
-              className="w-full"
+        {/* Right (6 cols): Editorial Risograph Landscape Print Card */}
+        <div className="lg:col-span-6 riso-sheet overflow-hidden flex flex-col justify-between">
+          <div className="relative h-52 sm:h-56 w-full overflow-hidden border-b-[1.5px] border-[var(--border-ink)] bg-[var(--surface-canvas)]">
+            <Image
+              src={worldModelsPrint}
+              alt="Risograph editorial print of a marble rolling down a geometric gradient descent valley"
+              fill
+              sizes="(max-width: 1024px) 100vw, 560px"
+              referrerPolicy="no-referrer"
+              className="object-cover"
             />
-            <p className="text-xs font-semibold text-[var(--sage-ink)] min-h-[1.25rem]">
-              {toySolved
-                ? 'Bullseye! You just trained your first line with near-zero error.'
-                : 'Tip: Nudge the slope closer to 1.50 to match the trend.'}
-            </p>
           </div>
-        </div>
-      </section>
-
-      {/* Live Progress Strip (Starts cleanly at 0% on a fresh launch, fills dynamically as you learn) */}
-      <section
-        aria-label="Progress Summary"
-        className="grid grid-cols-2 lg:grid-cols-4 gap-4"
-      >
-        <div className="m3-card p-5 space-y-1">
-          <div className="flex items-center justify-between text-xs font-semibold text-[var(--ink-muted)]">
-            <span>Course Progress</span>
-            <Compass className="w-4 h-4 text-[var(--sage-primary)]" />
-          </div>
-          <p
-            data-testid="metric-completion"
-            className="text-3xl font-display font-bold tabular-nums text-[var(--ink-primary)]"
-          >
-            {completionPct}%
-          </p>
-          <p className="text-xs text-[var(--ink-secondary)] tabular-nums">
-            {state.completedLessonIds.length} of {LESSONS.length} lessons completed
-          </p>
-        </div>
-
-        <div className="m3-card p-5 space-y-1">
-          <div className="flex items-center justify-between text-xs font-semibold text-[var(--ink-muted)]">
-            <span>Active Streak</span>
-            <Flame className="w-4 h-4 text-[var(--coral-primary)]" />
-          </div>
-          <p className="text-3xl font-display font-bold tabular-nums text-[var(--ink-primary)]">
-            {state.streakDays} {state.streakDays === 1 ? 'day' : 'days'}
-          </p>
-          <p className="text-xs text-[var(--ink-secondary)]">
-            {state.streakDays === 0
-              ? 'Complete any mini-step to light it up'
-              : `Goal: ${state.preferences.studyDaysPerWeek} days / week`}
-          </p>
-        </div>
-
-        <div className="m3-card p-5 space-y-1">
-          <div className="flex items-center justify-between text-xs font-semibold text-[var(--ink-muted)]">
-            <span>Time Practiced</span>
-            <Clock className="w-4 h-4 text-[var(--accent-primary)]" />
-          </div>
-          <p className="text-3xl font-display font-bold tabular-nums text-[var(--ink-primary)]">
-            {state.minutesStudied < 60
-              ? `${state.minutesStudied}m`
-              : `${Math.floor(state.minutesStudied / 60)}h ${state.minutesStudied % 60}m`}
-          </p>
-          <p className="text-xs text-[var(--ink-secondary)] tabular-nums">
-            {state.passedExerciseIds.length} Python scripts verified
-          </p>
-        </div>
-
-        <div className="m3-card p-5 flex flex-col justify-between gap-1">
-          <div>
-            <div className="flex items-center justify-between text-xs font-semibold text-[var(--ink-muted)]">
-              <span>Memory Deck</span>
-              <Layers className="w-4 h-4 text-[var(--sand-primary)]" />
+          <div className="p-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4 bg-[var(--surface-card)]">
+            <div className="space-y-1">
+              <p className="text-xs font-semibold text-[var(--ink-muted)]">
+                Featured Interactive Lab · World 04
+              </p>
+              <h2 className="text-xl font-display font-extrabold text-[var(--ink-primary)]">
+                Watch Gradient Descent roll downhill live
+              </h2>
+              <p className="text-sm text-[var(--ink-secondary)] max-w-[44ch]">
+                Drop weights onto the loss valley, tune the learning rate, and press Auto-Play to see convergence happen step by step.
+              </p>
             </div>
-            <p
-              data-testid="metric-due-reviews"
-              className="text-3xl font-display font-bold tabular-nums text-[var(--ink-primary)] mt-1"
+            <button
+              type="button"
+              onClick={() => onOpenLesson('ml-gradient-descent')}
+              className="riso-btn riso-btn-ink inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[var(--radius-md)] bg-[var(--coral-primary)] text-[var(--ink-inverse)] font-display text-xs font-bold whitespace-nowrap shrink-0 min-h-[42px]"
             >
-              {dueCards.length} ready
-            </p>
+              <span>Open Lab</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigateTab('review')}
-            className="text-left text-xs font-bold text-[var(--indigo-ink)] hover:underline"
-          >
-            Flip flashcards →
-          </button>
         </div>
       </section>
 
-      {/* Six Soft Botanical ML Worlds Ready to Explore */}
-      <section aria-label="Explore the Six Learning Worlds" className="space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
+      {/* 4. SIX ML WORLDS — Editorial Studio Index (Asymmetric 2-Col + 3-Col Rhythm, Zero Pill Sandwiches) */}
+      <section aria-label="Explore the Six Learning Worlds" className="space-y-5">
+        <div className="flex flex-wrap items-end justify-between gap-4 pb-3 border-b-[1.5px] border-[var(--border-ink)]">
           <div>
-            <h2 className="text-2xl font-display font-bold text-[var(--ink-primary)]">
-              Six ML Worlds Waiting for You
+            <p className="text-xs font-bold text-[var(--sage-ink)]">Curriculum Atlas</p>
+            <h2 className="text-2xl sm:text-3xl font-display font-extrabold text-[var(--ink-primary)] mt-0.5">
+              Six ML Worlds Waiting to Be Explored
             </h2>
-            <p className="text-sm text-[var(--ink-secondary)]">
-              Jump into any world—each lesson blends plain-English intuition, live toys, and real Python.
-            </p>
           </div>
           <button
             type="button"
             onClick={() => onNavigateTab('curriculum')}
-            className="text-sm font-bold text-[var(--indigo-ink)] hover:underline whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 text-sm font-display font-bold text-[var(--accent-primary)] hover:underline whitespace-nowrap"
           >
-            View full Learning Map →
+            <Compass className="w-4 h-4" />
+            <span>Open Full Winding Atlas →</span>
           </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {TRACKS.map((track) => {
+        <div className="grid grid-cols-1 md:grid-cols-6 gap-4">
+          {TRACKS.map((track, idx) => {
             const theme = TRACK_THEMES[track.id];
             const trackLessons = LESSONS.filter((l) => l.trackId === track.id);
             const doneCount = trackLessons.filter((l) =>
               state.completedLessonIds.includes(l.id)
             ).length;
             const score = state.skillScores[track.id] ?? 0;
+            // Deliberate asymmetric rhythm: Worlds 01 & 04 span 3 cols on top/bottom rows, paired with 3 cols or 2+2+2
+            const spanClass =
+              idx === 0 || idx === 1
+                ? 'md:col-span-3'
+                : 'md:col-span-3 lg:col-span-3 xl:col-span-3';
 
             return (
-              <motion.button
+              <button
                 key={track.id}
                 type="button"
-                whileHover={{ y: -3 }}
-                whileTap={{ scale: 0.985 }}
                 onClick={() => openFirstLessonInTrack(track.id)}
-                className="text-left m3-card p-5 flex flex-col justify-between gap-4 hover:shadow-[var(--shadow-elevated)] transition-shadow"
+                className={`${spanClass} riso-sheet riso-tile text-left p-5 flex flex-col justify-between gap-4 group`}
               >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className="text-xs font-bold px-2.5 py-1 rounded-xl"
-                      style={{
-                        backgroundColor: theme.surfaceBg,
-                        color: theme.inkColor,
-                      }}
-                    >
-                      {theme.worldLabel}
-                    </span>
-                    <span className="text-xs font-semibold text-[var(--ink-muted)]">
-                      {track.difficulty}
-                    </span>
-                  </div>
-
-                  <div>
-                    <h3 className="text-lg font-display font-bold text-[var(--ink-primary)]">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="space-y-1.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-[var(--ink-muted)]">
+                      <span style={{ color: theme.inkColor }} className="font-bold">
+                        {theme.worldLabel}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span>{track.difficulty}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="tabular-nums">
+                        {doneCount}/{trackLessons.length} lessons
+                      </span>
+                    </div>
+                    <h3 className="text-xl font-display font-extrabold text-[var(--ink-primary)] group-hover:text-[var(--accent-primary)] transition-colors">
                       {track.title}
                     </h3>
-                    <p className="text-sm text-[var(--ink-secondary)] mt-1 leading-relaxed">
+                    <p className="text-sm text-[var(--ink-secondary)] leading-relaxed max-w-[46ch]">
                       {track.description}
                     </p>
                   </div>
+
+                  <span
+                    className="font-display text-3xl font-extrabold tabular-nums leading-none shrink-0"
+                    style={{ color: theme.barColor }}
+                  >
+                    {theme.chapterNum}
+                  </span>
                 </div>
 
-                <div className="space-y-2 pt-2 border-t border-[var(--border-hairline)]">
+                <div className="space-y-1.5 pt-3 border-t border-[var(--border-hairline)]">
                   <div className="flex items-center justify-between text-xs tabular-nums">
-                    <span className="font-semibold text-[var(--ink-secondary)]">
-                      {doneCount}/{trackLessons.length} lessons
-                    </span>
                     <span className="font-mono font-semibold" style={{ color: theme.inkColor }}>
-                      {score === 0 ? 'Ready to start' : `${score}% mastery`}
+                      {score === 0 ? 'Ready to explore' : `${score}% mastery`}
+                    </span>
+                    <span className="font-bold text-[var(--ink-primary)] group-hover:translate-x-0.5 transition-transform">
+                      Enter →
                     </span>
                   </div>
                   <div className="h-2 w-full rounded-full bg-[var(--surface-subtle)] overflow-hidden">
                     <div
                       className="h-full rounded-full transition-all duration-300"
                       style={{
-                        width: `${Math.max(doneCount > 0 || score > 0 ? 8 : 0, score)}%`,
+                        width: `${Math.max(doneCount > 0 || score > 0 ? 10 : 0, score)}%`,
                         backgroundColor: theme.barColor,
                       }}
                     />
                   </div>
                 </div>
-              </motion.button>
+              </button>
             );
           })}
         </div>
       </section>
 
-      {/* Bottom Row: Weekly Study Plan Snapshot & Unlockable Milestones */}
+      {/* 5. BOTTOM LEDGER — Weekly Study Plan Snapshot + Milestones */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-7 m3-card p-6 space-y-4">
-          <div className="flex items-center justify-between gap-2">
+        <div className="lg:col-span-7 riso-sheet p-6 space-y-4">
+          <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border-hairline)]">
             <div>
-              <h2 className="text-lg font-display font-bold text-[var(--ink-primary)]">
-                Your Personalized Study Plan
+              <h2 className="text-lg font-display font-extrabold text-[var(--ink-primary)]">
+                Your Weekly Study Plan
               </h2>
-              <p className="text-xs text-[var(--ink-muted)] mt-0.5">
-                {goalMeta.label} · {state.preferences.minutesPerDay} min/day · {state.preferences.studyDaysPerWeek} days/week
+              <p className="text-xs text-[var(--ink-muted)] mt-0.5 tabular-nums">
+                {goalMeta.label} · {state.preferences.minutesPerDay} min/day ·{' '}
+                {state.preferences.studyDaysPerWeek} days/week
               </p>
             </div>
             <button
               type="button"
               onClick={() => onNavigateTab('schedule')}
-              className="text-xs font-bold text-[var(--indigo-ink)] hover:underline whitespace-nowrap"
+              className="text-xs font-bold text-[var(--accent-primary)] hover:underline whitespace-nowrap"
             >
-              Customize schedule
+              Customize →
             </button>
           </div>
 
-          <ul className="space-y-2.5">
+          <ul className="divide-y divide-[var(--border-hairline)]">
             {schedule.slice(0, 4).map((task) => {
               const done = state.completedTaskIds.includes(task.id);
               return (
-                <li
-                  key={task.id}
-                  className="p-3.5 rounded-2xl bg-[var(--surface-canvas)] border border-[var(--border-hairline)] flex items-start gap-3"
-                >
+                <li key={task.id} className="py-3 flex items-start gap-3">
                   <button
                     type="button"
                     onClick={() => onToggleTask(task.id, task.durationMinutes)}
@@ -630,7 +772,9 @@ export function DashboardView({
                     className="mt-0.5 text-[var(--ink-muted)] hover:text-[var(--sage-primary)] transition-colors shrink-0"
                   >
                     {done ? (
-                      <CheckCircle2 className="w-5 h-5 text-[var(--sage-primary)]" />
+                      <span className="text-[var(--sage-primary)]">
+                        <HairlineCheckDraw className="w-5 h-5" />
+                      </span>
                     ) : (
                       <Circle className="w-5 h-5" />
                     )}
@@ -659,41 +803,43 @@ export function DashboardView({
           </ul>
         </div>
 
-        <div className="lg:col-span-5 m3-card p-6 space-y-4">
-          <div className="flex items-center justify-between gap-2">
+        <div className="lg:col-span-5 riso-sheet p-6 space-y-4">
+          <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border-hairline)]">
             <div>
-              <h2 className="text-lg font-display font-bold text-[var(--ink-primary)]">
-                Milestones to Unlock
+              <h2 className="text-lg font-display font-extrabold text-[var(--ink-primary)]">
+                Studio Milestones
               </h2>
               <p className="text-xs text-[var(--ink-muted)] mt-0.5">
-                Every little step counts—watch these light up as you explore.
+                Stamps unlock automatically as you practice.
               </p>
             </div>
             <Award className="w-5 h-5 text-[var(--sand-primary)] shrink-0" />
           </div>
 
-          <ul className="space-y-2.5">
+          <ul className="divide-y divide-[var(--border-hairline)]">
             {milestones.map((ms) => (
               <li
                 key={ms.id}
-                className={`p-3.5 rounded-2xl border flex items-start justify-between gap-3 ${
-                  ms.unlocked
-                    ? 'bg-[var(--sage-container)] border-[var(--sage-border)]'
-                    : 'bg-[var(--surface-canvas)] border-[var(--border-hairline)]'
-                }`}
+                className="py-3 flex items-start justify-between gap-3"
               >
                 <div className="flex items-start gap-2.5 min-w-0">
                   {ms.unlocked ? (
-                    <CheckCircle2 className="w-4 h-4 text-[var(--sage-primary)] shrink-0 mt-0.5" />
+                    <span className="text-[var(--sage-primary)] shrink-0 mt-0.5">
+                      <HairlineCheckDraw className="w-4 h-4" />
+                    </span>
                   ) : (
-                    <Code2 className="w-4 h-4 text-[var(--ink-muted)] shrink-0 mt-0.5" />
+                    <span className="w-4 h-4 rounded-[4px] border border-[var(--border-strong)] shrink-0 mt-0.5" />
                   )}
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-sm font-bold text-[var(--ink-primary)]">{ms.title}</p>
                     <p className="text-xs text-[var(--ink-secondary)] mt-0.5">{ms.description}</p>
                   </div>
                 </div>
-                <span className="text-[11px] font-mono font-semibold tabular-nums text-[var(--ink-muted)] whitespace-nowrap shrink-0">
+                <span
+                  className={`text-[11px] font-mono font-bold tabular-nums whitespace-nowrap shrink-0 ${
+                    ms.unlocked ? 'text-[var(--sage-ink)]' : 'text-[var(--ink-muted)]'
+                  }`}
+                >
                   {ms.progressLabel}
                 </span>
               </li>

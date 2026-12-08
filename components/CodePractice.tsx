@@ -1,9 +1,13 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { CodingExercise } from '@/lib/types';
 import { evaluatePythonExercise, EvaluationResult } from '@/lib/pythonEvaluator';
+import {
+  HairlineCheckDraw,
+  HairlineCelebrationBurst,
+} from './HairlinePrimitives';
 import {
   Play,
   RotateCcw,
@@ -12,7 +16,6 @@ import {
   XCircle,
   MessageSquare,
   Terminal,
-  Sparkles,
 } from 'lucide-react';
 import { InlineCodeText } from './InlineCodeText';
 
@@ -41,12 +44,28 @@ export function CodePractice({
     onCodeChange(exercise.starterCode);
   }, [exercise.starterCode, onCodeChange]);
 
+  const lineCount = useMemo(() => Math.max(7, code.split('\n').length), [code]);
+
   const handleChange = (next: string) => {
     setCode(next);
     onCodeChange(next);
   };
 
+  const runCode = () => {
+    const evaluation = evaluatePythonExercise(code, exercise);
+    setResult(evaluation);
+    if (evaluation.passedAll) {
+      onPass();
+    }
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault();
+      runCode();
+      return;
+    }
+
     if (e.key === 'Tab') {
       e.preventDefault();
       const target = e.currentTarget;
@@ -61,28 +80,20 @@ export function CodePractice({
     }
   };
 
-  const runCode = () => {
-    const evaluation = evaluatePythonExercise(code, exercise);
-    setResult(evaluation);
-    if (evaluation.passedAll) {
-      onPass();
-    }
-  };
-
   return (
     <section
       aria-label="Interactive Python Exercise"
       data-lesson-id={lessonId}
-      className="m3-card overflow-hidden"
+      className="riso-sheet overflow-hidden"
     >
-      <div className="px-6 py-4 bg-[var(--indigo-container)] border-b border-[var(--accent-border)] flex flex-wrap items-center justify-between gap-3">
+      <div className="px-6 py-4 bg-[var(--indigo-container)] border-b-[1.5px] border-[var(--border-ink)] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-start gap-3">
-          <div className="w-9 h-9 rounded-[var(--radius-sm)] bg-[var(--surface-card)] text-[var(--accent-primary)] flex items-center justify-center shrink-0 mt-0.5">
-            <Terminal className="w-5 h-5" />
+          <div className="w-9 h-9 rounded-[var(--radius-sm)] bg-[var(--surface-card)] border-[1.5px] border-[var(--border-ink)] text-[var(--accent-primary)] flex items-center justify-center shrink-0 mt-0.5">
+            <Terminal className="w-4 h-4" />
           </div>
           <div>
-            <h3 className="text-base font-semibold text-[var(--ink-primary)]">
-              Python Playground Challenge
+            <h3 className="text-lg font-display font-extrabold text-[var(--ink-primary)]">
+              03. Python Playground Challenge
             </h3>
             <p className="text-sm text-[var(--indigo-ink)] mt-0.5 max-w-[68ch]">
               <InlineCodeText text={exercise.prompt} />
@@ -90,27 +101,42 @@ export function CodePractice({
           </div>
         </div>
         {alreadyPassed && (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[var(--radius-sm)] bg-[var(--surface-card)] text-[var(--status-success)] text-xs font-bold border border-[var(--sage-border)]">
-            <CheckCircle2 className="w-4 h-4" />
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-[var(--radius-sm)] bg-[var(--sage-primary)] text-[var(--ink-inverse)] border-[1.5px] border-[var(--border-ink)] font-mono text-xs font-bold">
+            <HairlineCheckDraw className="w-4 h-4" />
             <span>Passed</span>
           </span>
         )}
       </div>
 
       <div className="p-6 space-y-4">
-        <div>
-          <label htmlFor="python-editor" className="sr-only">
-            Python code editor for {exercise.functionName}
-          </label>
-          <textarea
-            id="python-editor"
-            spellCheck={false}
-            value={code}
-            onChange={(e) => handleChange(e.target.value)}
-            onKeyDown={handleKeyDown}
-            rows={7}
-            className="w-full font-mono text-sm leading-relaxed rounded-[var(--radius-md)] bg-[var(--surface-code)] text-[var(--ink-inverse)] p-4 border-2 border-[var(--border-hairline)] focus:outline-none focus:border-[var(--accent-primary)]"
-          />
+        {/* Carbon-ink lithography code editor with synced line-number gutter */}
+        <div className="rounded-[var(--radius-md)] bg-[var(--surface-code)] border-[1.5px] border-[var(--border-ink)] focus-within:ring-2 focus-within:ring-[var(--accent-primary)] overflow-hidden transition-all">
+          <div className="px-4 py-2 border-b border-white/10 flex items-center justify-between text-[11px] font-mono text-white/65">
+            <span>{exercise.functionName}.py</span>
+            <span>Tab indents · ⌘/Ctrl + Enter runs tests</span>
+          </div>
+          <div className="flex items-stretch">
+            <div
+              aria-hidden="true"
+              className="select-none py-4 pl-3.5 pr-3 text-right font-mono text-sm leading-relaxed text-white/35 border-r border-white/10 bg-black/15 tabular-nums shrink-0"
+            >
+              {Array.from({ length: lineCount }, (_, i) => (
+                <div key={i}>{i + 1}</div>
+              ))}
+            </div>
+            <label htmlFor="python-editor" className="sr-only">
+              Python code editor for {exercise.functionName}
+            </label>
+            <textarea
+              id="python-editor"
+              spellCheck={false}
+              value={code}
+              onChange={(e) => handleChange(e.target.value)}
+              onKeyDown={handleKeyDown}
+              rows={lineCount}
+              className="flex-1 w-full font-mono text-sm leading-relaxed bg-transparent text-[var(--ink-inverse)] p-4 focus:outline-none resize-y"
+            />
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -118,16 +144,19 @@ export function CodePractice({
             <button
               type="button"
               onClick={runCode}
-              className="m3-btn-tactile inline-flex items-center gap-2 px-5 py-2.5 text-sm font-display font-medium rounded-[var(--radius-md)] bg-[var(--accent-primary)] text-[var(--ink-inverse)] hover:bg-[var(--accent-hover)] whitespace-nowrap min-h-[44px]"
+              className="riso-btn riso-btn-ink inline-flex items-center gap-2 px-5 py-2.5 text-sm font-display font-bold rounded-[var(--radius-md)] bg-[var(--accent-primary)] text-[var(--ink-inverse)] hover:bg-[var(--accent-hover)] whitespace-nowrap min-h-[44px]"
             >
-              <Play className="w-4 h-4" />
+              <Play className="w-4 h-4 fill-current" />
               <span>Run Tests</span>
+              <kbd className="ml-0.5 px-1.5 py-0.5 text-[10px] font-mono rounded bg-white/20 text-white">
+                ⌘↵
+              </kbd>
             </button>
 
             <button
               type="button"
               onClick={() => setShowHint((prev) => !prev)}
-              className="m3-btn-tactile inline-flex items-center gap-1.5 px-3.5 py-2.5 text-sm font-semibold rounded-[var(--radius-md)] border border-[var(--sand-border)] bg-[var(--sand-container)] text-[var(--sand-ink)] hover:opacity-90 whitespace-nowrap min-h-[44px]"
+              className="riso-btn inline-flex items-center gap-1.5 px-3.5 py-2.5 text-sm font-bold rounded-[var(--radius-md)] border-[1.5px] border-[var(--border-ink)] bg-[var(--sand-container)] text-[var(--sand-ink)] hover:bg-[#f2e2b8] whitespace-nowrap min-h-[44px]"
             >
               <Lightbulb className="w-4 h-4" />
               <span>{showHint ? 'Hide Hint' : 'Show Hint'}</span>
@@ -139,7 +168,7 @@ export function CodePractice({
                 handleChange(exercise.solutionCode);
                 setResult(null);
               }}
-              className="m3-btn-tactile px-3.5 py-2.5 text-sm font-semibold rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-canvas)] whitespace-nowrap min-h-[44px]"
+              className="riso-btn px-3.5 py-2.5 text-sm font-bold rounded-[var(--radius-md)] border-[1.5px] border-[var(--border-ink)] bg-[var(--surface-card)] text-[var(--ink-primary)] hover:bg-[var(--surface-canvas)] whitespace-nowrap min-h-[44px]"
             >
               Load Solution
             </button>
@@ -151,7 +180,7 @@ export function CodePractice({
                 setResult(null);
               }}
               aria-label="Reset starter code"
-              className="m3-btn-tactile inline-flex items-center gap-1.5 px-3 py-2.5 text-sm font-semibold rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] whitespace-nowrap min-h-[44px]"
+              className="riso-btn inline-flex items-center gap-1.5 px-3 py-2.5 text-sm font-bold rounded-[var(--radius-md)] border-[1.5px] border-[var(--border-ink)] bg-[var(--surface-card)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] whitespace-nowrap min-h-[44px]"
             >
               <RotateCcw className="w-4 h-4" />
               <span>Reset</span>
@@ -161,7 +190,7 @@ export function CodePractice({
           <button
             type="button"
             onClick={onAskTutor}
-            className="m3-btn-tactile inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-bold rounded-[var(--radius-md)] bg-[var(--indigo-container)] text-[var(--indigo-ink)] hover:bg-[var(--accent-border)] whitespace-nowrap min-h-[44px]"
+            className="riso-btn inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-bold rounded-[var(--radius-md)] border-[1.5px] border-[var(--border-ink)] bg-[var(--indigo-container)] text-[var(--indigo-ink)] hover:bg-[#d5e0fa] whitespace-nowrap min-h-[44px]"
           >
             <MessageSquare className="w-4 h-4" />
             <span>Ask Neurio Tutor</span>
@@ -198,7 +227,10 @@ export function CodePractice({
             >
               <div className="flex items-start gap-2.5">
                 {result.passedAll ? (
-                  <Sparkles className="w-5 h-5 text-[var(--sage-primary)] shrink-0 mt-0.5" />
+                  <span className="text-[var(--sage-primary)] shrink-0 mt-0.5 inline-flex items-center">
+                    <HairlineCelebrationBurst active={result.passedAll} />
+                    <HairlineCheckDraw className="w-5 h-5" />
+                  </span>
                 ) : (
                   <XCircle className="w-5 h-5 text-[var(--coral-primary)] shrink-0 mt-0.5" />
                 )}
@@ -210,7 +242,9 @@ export function CodePractice({
                         : 'text-[var(--coral-ink)]'
                     }`}
                   >
-                    {result.passedAll ? 'Nice work! All tests passed!' : 'Almost there — give it another tweak'}
+                    {result.passedAll
+                      ? 'Nice work! All tests passed!'
+                      : 'Almost there — give it another tweak'}
                   </p>
                   <p className="text-sm text-[var(--ink-primary)] mt-0.5">{result.feedback}</p>
                 </div>

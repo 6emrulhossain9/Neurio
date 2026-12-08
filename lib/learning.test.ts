@@ -81,7 +81,6 @@ test('SM-2 spaced repetition adjusts intervals, lapses, and ease factor floor', 
 test('skill assessment computes strengths, gaps, and adaptive lesson recommendation', () => {
   const answers: Record<string, number> = {};
   for (const q of ASSESSMENT_QUESTIONS) {
-    // Get Python and Data right, miss Machine Learning completely
     if (q.trackId === 'machine-learning') {
       answers[q.id] = (q.correctIndex + 1) % q.options.length;
     } else {
@@ -177,3 +176,54 @@ test('fresh zero-progress learner receives a clean goal-aligned starter schedule
   );
 });
 
+test('python evaluator supports slicing, floor division, reverse sorting, compound ops, and 2-space indentation', () => {
+  const lesson1 = LESSONS[0];
+  const sliceSolution = `def average_top_two(nums):
+  top = sorted(nums)[-2:]
+  total = 0
+  for x in top:
+    total += x
+  return total / 2`;
+  const sliceEval = evaluatePythonExercise(sliceSolution, lesson1.exercise);
+  assert.equal(sliceEval.passedAll, true, `Slice solution failed: ${sliceEval.feedback}`);
+
+  const reverseSortSolution = `def average_top_two(nums):
+    top = sorted(nums, reverse=True)[:2]
+    return sum(top) / 2`;
+  const revEval = evaluatePythonExercise(reverseSortSolution, lesson1.exercise);
+  assert.equal(revEval.passedAll, true, `Reverse sort failed: ${revEval.feedback}`);
+
+  const floorExercise = {
+    prompt: 'Return middle index using floor division',
+    functionName: 'mid_index',
+    starterCode: 'def mid_index(nums):\n    return 0',
+    solutionCode: 'def mid_index(nums):\n    return len(nums) // 2',
+    hint: 'Use //',
+    tests: [
+      { id: 't1', label: 'len 5', args: [[1, 2, 3, 4, 5]], expected: 2 },
+      { id: 't2', label: 'len 4', args: [[1, 2, 3, 4]], expected: 2 },
+    ],
+  };
+  const floorEval = evaluatePythonExercise(floorExercise.solutionCode, floorExercise);
+  assert.equal(floorEval.passedAll, true, `Floor division failed: ${floorEval.feedback}`);
+
+  const revListExercise = {
+    prompt: 'Reverse list using [::-1]',
+    functionName: 'rev_list',
+    starterCode: 'def rev_list(nums):\n    return nums',
+    solutionCode: 'def rev_list(nums):\n    return nums[::-1]',
+    hint: 'Use [::-1]',
+    tests: [{ id: 't1', label: 'reverse', args: [[1, 2, 3]], expected: [3, 2, 1] }],
+  };
+  const revListEval = evaluatePythonExercise(revListExercise.solutionCode, revListExercise);
+  assert.equal(revListEval.passedAll, true, `Reverse slice failed: ${revListEval.feedback}`);
+});
+
+test('fresh Memory Deck cards start cleanly with zero prior repetitions', () => {
+  const cards = createInitialReviewCards('2026-12-06');
+  assert.ok(cards.length >= 10);
+  for (const card of cards) {
+    assert.equal(card.repetitions, 0, `Card ${card.id} should start with 0 repetitions`);
+    assert.equal(card.lapses, 0, `Card ${card.id} should start with 0 lapses`);
+  }
+});

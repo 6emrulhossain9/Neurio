@@ -41,13 +41,84 @@ function formatValue(value: unknown): string {
 }
 
 /**
+ * Python-compatible slicing helper: supports arr[a:b], arr[:b], arr[a:], arr[-2:], arr[::-1]
+ */
+function pySlice<T>(seq: T[] | string, start?: number | null, stop?: number | null, step?: number | null): T[] | string {
+  const isStr = typeof seq === 'string';
+  const arr = isStr ? seq.split('') : seq;
+  const len = arr.length;
+  const st = step === undefined || step === null ? 1 : step;
+  if (st === 0) throw new Error('Slice step cannot be zero');
+
+  let s: number;
+  let e: number;
+
+  if (st > 0) {
+    s = start === undefined || start === null ? 0 : start < 0 ? Math.max(0, len + start) : Math.min(len, start);
+    e = stop === undefined || stop === null ? len : stop < 0 ? Math.max(0, len + stop) : Math.min(len, stop);
+    const out: unknown[] = [];
+    for (let i = s; i < e; i += st) out.push(arr[i]);
+    return isStr ? (out as string[]).join('') : (out as T[]);
+  } else {
+    s = start === undefined || start === null ? len - 1 : start < 0 ? Math.max(-1, len + start) : Math.min(len - 1, start);
+    e = stop === undefined || stop === null ? -1 : stop < 0 ? Math.max(-1, len + stop) : Math.min(len - 1, stop);
+    const out: unknown[] = [];
+    for (let i = s; i > e; i += st) out.push(arr[i]);
+    return isStr ? (out as string[]).join('') : (out as T[]);
+  }
+}
+
+/**
+ * Convert Python integer floor division `a // b` safely without colliding with JS `//` comments.
+ */
+function transformFloorDivision(expr: string): string {
+  // Replace simple operand // operand repeatedly (handles expressions like `len(nums) // 2` or `(a + b) // 2`)
+  let current = expr;
+  const floorPattern =
+    /(\([^()]+\)|[a-zA-Z_][a-zA-Z0-9_]*(?:\([^()]*\))?|\d+(?:\.\d+)?)\s*\/\/\s*(\([^()]+\)|[a-zA-Z_][a-zA-Z0-9_]*(?:\([^()]*\))?|\d+(?:\.\d+)?)/;
+  let guard = 0;
+  while (floorPattern.test(current) && guard < 10) {
+    current = current.replace(floorPattern, 'Math.floor(($1) / ($2))');
+    guard += 1;
+  }
+  return current;
+}
+
+/**
+ * Convert Python slicing syntax like `arr[1:4]`, `arr[-2:]`, `sorted(nums)[-2:]`, `arr[::-1]`
+ * into `__pySlice(target, start, stop, step)`.
+ */
+function transformSlicing(expr: string): string {
+  let current = expr;
+  const sliceRegex =
+    /([a-zA-Z_][a-zA-Z0-9_]*(?:\([^()]*\))?)\[\s*([^:\]]*)\s*:\s*([^:\]]*)\s*(?::\s*([^\]]*))?\s*\]/;
+  let guard = 0;
+  while (sliceRegex.test(current) && guard < 10) {
+    current = current.replace(sliceRegex, (_m, target: string, start: string, stop: string, step?: string) => {
+      const s = start.trim() ? start.trim() : 'null';
+      const e = stop.trim() ? stop.trim() : 'null';
+      const st = step && step.trim() ? step.trim() : 'null';
+      return `__pySlice(${target}, ${s}, ${e}, ${st})`;
+    });
+    guard += 1;
+  }
+  return current;
+}
+
+/**
  * Lightweight, safe Python-subset transpiler to JS for our educational exercises.
- * Supports: def, return, if/elif/else, for loops, list comprehensions, generator sums,
- * ternary `a if cond else b`, Python built-ins (len, sum, min, max, sorted, zip, abs, round, range),
- * negative indexing (`arr[-1]`, `arr[-2]`), exponentiation `**`, `is None`, `is not None`, `and`, `or`, `not`.
+ * Supports: def, return, if/elif/else, for/while loops, pass/break/continue,
+ * list comprehensions, generator sums, slicing (`arr[a:b]`, `arr[-2:]`, `arr[::-1]`),
+ * floor division `//`, compound assignments (`+=`, `-=`, `*=`, `/=`),
+ * ternary `a if cond else b`, Python built-ins (len, sum, min, max, sorted, zip, enumerate,
+ * abs, round, range, int, float, list, bool, str), negative indexing (`arr[-1]`),
+ * exponentiation `**`, `is None`, `is not None`, `and`, `or`, `not`.
  */
 function transformExpression(rawExpr: string): string {
   let expr = rawExpr.trim();
+
+  // Handle Python keyword argument `sorted(xs, reverse=True/False)`
+  expr = expr.replace(/sorted\(\s*([^,]+?)\s*,\s*reverse\s*=\s*(True|False|true|false)\s*\)/g, 'sorted($1, $2)');
 
   // Replace Python constants & logical operators outside simple identifiers
   expr = expr
@@ -60,8 +131,14 @@ function transformExpression(rawExpr: string): string {
     .replace(/\bor\b/g, '||')
     .replace(/\bnot\s+/g, '!');
 
+  // Handle floor division `//` BEFORE anything else could confuse it
+  expr = transformFloorDivision(expr);
+
+  // Handle Python slicing `arr[1:4]`, `arr[-2:]`, `arr[::-1]`
+  expr = transformSlicing(expr);
+
   // Convert negative indexing like arr[-1] -> arr.at(-1)
-  expr = expr.replace(/([a-zA-Z_][a-zA-Z0-9_]*)\[\s*(-\d+)\s*\]/g, '$1.at($2)');
+  expr = expr.replace(/([a-zA-Z_][a-zA-Z0-9_]*(?:\([^()]*\))?)\[\s*(-\d+)\s*\]/g, '$1.at($2)');
 
   // Handle generator inside sum(...): sum(body for vars in iter [if cond]) BEFORE comprehensions
   expr = transformGeneratorSum(expr);
@@ -79,11 +156,9 @@ function transformExpression(rawExpr: string): string {
 }
 
 function transformInlineTernary(expr: string): string {
-  // Match top-level `valTrue if cond else valFalse` without breaking comprehensions
   const match = expr.match(/^(.+?)\s+if\s+(.+?)\s+else\s+(.+)$/);
   if (!match) return expr;
   const [, truePart, condPart, falsePart] = match;
-  // Avoid matching inside unclosed parens/brackets
   if (hasUnbalancedDelimiters(truePart) || hasUnbalancedDelimiters(condPart)) {
     return expr;
   }
@@ -119,7 +194,6 @@ function transformComprehensions(expr: string): string {
     return expr;
   }
 
-  // Verify the outer [ matches the final ]
   let depth = 0;
   for (let i = 0; i < trimmed.length - 1; i += 1) {
     if (trimmed[i] === '[') depth += 1;
@@ -157,7 +231,6 @@ function transformComprehensions(expr: string): string {
 }
 
 function transformGeneratorSum(expr: string): string {
-  // Match `sum(body for vars in iter [if cond])`
   const sumIdx = expr.indexOf('sum(');
   if (sumIdx === -1) return expr;
 
@@ -170,7 +243,6 @@ function transformGeneratorSum(expr: string): string {
       break;
     }
     result += expr.slice(i, next);
-    // Find matching closing paren
     let depth = 0;
     let end = next + 3;
     for (let j = next + 3; j < expr.length; j += 1) {
@@ -199,15 +271,17 @@ function transformGeneratorSum(expr: string): string {
         result += `sum((${cleanIter}).map((${varList}) => (${cleanBody})))`;
       }
     } else {
-      result += `sum(${inner})`;
+      result += `sum(${transformExpression(inner)})`;
     }
     i = end + 1;
   }
   return result;
 }
 
-function transpilePythonFunction(code: string, expectedFnName: string): { jsBody: string; params: string[] } | { error: string } {
-  // Strip comments and empty lines
+function transpilePythonFunction(
+  code: string,
+  expectedFnName: string
+): { jsBody: string; params: string[] } | { error: string } {
   const rawLines = code.replace(/\r\n/g, '\n').split('\n');
   const defIndex = rawLines.findIndex((line) => line.trim().startsWith(`def ${expectedFnName}`));
   if (defIndex === -1) {
@@ -236,7 +310,7 @@ function transpilePythonFunction(code: string, expectedFnName: string): { jsBody
     if (!withoutComment.trim()) continue;
     const indentMatch = withoutComment.match(/^(\s*)/);
     const indent = indentMatch ? indentMatch[1].replace(/\t/g, '    ').length : 0;
-    if (indent === 0) break; // Next top-level statement
+    if (indent === 0) break;
     bodyLines.push({ indent, text: withoutComment.trim() });
   }
 
@@ -245,10 +319,19 @@ function transpilePythonFunction(code: string, expectedFnName: string): { jsBody
   }
 
   const jsLines: string[] = [];
+  // Track actual indent levels dynamically so 2-space and 4-space indentation both work cleanly
   const indentStack: number[] = [bodyLines[0].indent];
+  let expectingBlockIndent = false;
   const declaredVars = new Set<string>(params);
 
   for (const item of bodyLines) {
+    if (expectingBlockIndent) {
+      if (item.indent > indentStack[indentStack.length - 1]) {
+        indentStack.push(item.indent);
+      }
+      expectingBlockIndent = false;
+    }
+
     while (indentStack.length > 1 && item.indent < indentStack[indentStack.length - 1]) {
       indentStack.pop();
       jsLines.push('}');
@@ -256,33 +339,45 @@ function transpilePythonFunction(code: string, expectedFnName: string): { jsBody
 
     const stmt = item.text;
 
-    if (stmt.startsWith('return ')) {
+    if (stmt === 'pass') {
+      jsLines.push('/* pass */');
+    } else if (stmt === 'break' || stmt === 'continue') {
+      jsLines.push(`${stmt};`);
+    } else if (stmt.startsWith('return ')) {
       jsLines.push(`return ${transformExpression(stmt.slice(7))};`);
     } else if (stmt === 'return') {
       jsLines.push('return null;');
     } else if (stmt.startsWith('if ') && stmt.endsWith(':')) {
       const cond = transformExpression(stmt.slice(3, -1));
       jsLines.push(`if (${cond}) {`);
-      indentStack.push(item.indent + 4);
+      expectingBlockIndent = true;
     } else if (stmt.startsWith('elif ') && stmt.endsWith(':')) {
       const cond = transformExpression(stmt.slice(5, -1));
       jsLines.push(`else if (${cond}) {`);
-      indentStack.push(item.indent + 4);
+      expectingBlockIndent = true;
     } else if (stmt === 'else:') {
       jsLines.push('else {');
-      indentStack.push(item.indent + 4);
+      expectingBlockIndent = true;
+    } else if (stmt.startsWith('while ') && stmt.endsWith(':')) {
+      const cond = transformExpression(stmt.slice(6, -1));
+      jsLines.push(`while (${cond}) {`);
+      expectingBlockIndent = true;
     } else if (stmt.startsWith('for ') && stmt.endsWith(':')) {
-      const forMatch = stmt.match(/^for\s+([a-zA-Z_][a-zA-Z0-9_]*(?:\s*,\s*[a-zA-Z_][a-zA-Z0-9_]*)?)\s+in\s+(.+):$/);
+      const forMatch = stmt.match(
+        /^for\s+([a-zA-Z_][a-zA-Z0-9_]*(?:\s*,\s*[a-zA-Z_][a-zA-Z0-9_]*)?)\s+in\s+(.+):$/
+      );
       if (!forMatch) {
         return { error: `Unsupported for-loop syntax: \`${stmt}\`` };
       }
       const varPart = forMatch[1].includes(',') ? `[${forMatch[1]}]` : forMatch[1];
       const iterPart = transformExpression(forMatch[2]);
       jsLines.push(`for (const ${varPart} of ${iterPart}) {`);
-      indentStack.push(item.indent + 4);
-    } else if (stmt.includes('+=')) {
-      const [lhs, rhs] = stmt.split('+=');
-      jsLines.push(`${lhs.trim()} += ${transformExpression(rhs)};`);
+      expectingBlockIndent = true;
+    } else if (/^([a-zA-Z_][a-zA-Z0-9_]*)\s*(\+=|-=|\*=|\/=)\s*(.+)$/.test(stmt)) {
+      const compMatch = stmt.match(/^([a-zA-Z_][a-zA-Z0-9_]*)\s*(\+=|-=|\*=|\/=)\s*(.+)$/);
+      if (compMatch) {
+        jsLines.push(`${compMatch[1]} ${compMatch[2]} ${transformExpression(compMatch[3])};`);
+      }
     } else if (/^([a-zA-Z_][a-zA-Z0-9_]*(?:\s*,\s*[a-zA-Z_][a-zA-Z0-9_]*)?)\s*=\s*(?!=)(.+)$/.test(stmt)) {
       const assignMatch = stmt.match(
         /^([a-zA-Z_][a-zA-Z0-9_]*(?:\s*,\s*[a-zA-Z_][a-zA-Z0-9_]*)?)\s*=\s*(?!=)(.+)$/
@@ -321,6 +416,7 @@ function transpilePythonFunction(code: string, expectedFnName: string): { jsBody
 
 // Safe Python-like runtime helpers exposed to the transpiled function
 const PY_BUILTINS = {
+  __pySlice: pySlice,
   len: (x: unknown) => (Array.isArray(x) || typeof x === 'string' ? x.length : 0),
   sum: (arr: number[]) => arr.reduce((acc, v) => acc + v, 0),
   min: (...args: unknown[]) => {
@@ -343,22 +439,35 @@ const PY_BUILTINS = {
     }
     return pairs;
   },
+  enumerate: (arr: unknown[], start = 0) => arr.map((item, idx) => [idx + start, item]),
   abs: (x: number) => Math.abs(x),
+  int: (x: unknown) => Math.trunc(Number(x)),
+  float: (x: unknown) => Number(x),
+  bool: (x: unknown) => Boolean(x),
+  str: (x: unknown) => String(x),
+  list: (x: unknown) => (Array.isArray(x) ? [...x] : typeof x === 'string' ? x.split('') : []),
   round: (x: number, digits = 0) => {
     const factor = 10 ** digits;
     return Math.round(x * factor) / factor;
   },
-  range: (start: number, stop?: number) => {
+  range: (start: number, stop?: number, step = 1) => {
     const a = stop === undefined ? 0 : start;
     const b = stop === undefined ? start : stop;
     const out: number[] = [];
-    for (let i = a; i < b; i += 1) out.push(i);
+    if (step > 0) {
+      for (let i = a; i < b; i += step) out.push(i);
+    } else if (step < 0) {
+      for (let i = a; i > b; i += step) out.push(i);
+    }
     return out;
   },
   math: {
     exp: Math.exp,
     sqrt: Math.sqrt,
     log: Math.log,
+    floor: Math.floor,
+    ceil: Math.ceil,
+    pow: Math.pow,
   },
 };
 
@@ -407,7 +516,6 @@ export function evaluatePythonExercise(
 
   const results: TestCaseResult[] = exercise.tests.map((testCase) => {
     try {
-      // Deep clone args so mutating inputs cannot corrupt test cases
       const clonedArgs = JSON.parse(JSON.stringify(testCase.args)) as unknown[];
       const actual = compiledFn(...clonedArgs);
       const passed = deepEqualWithTolerance(
